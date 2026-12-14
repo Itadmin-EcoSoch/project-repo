@@ -151,6 +151,7 @@ export function ClientDetail() {
       <div className="detail-section">
         <div className="detail-section-title">📋 Client Information</div>
         {[
+          ['Mobile',   client.phone||'—'],
           ['Email',    client.email||'—'],
           ['Address',  client.billing_address||'—'],
           ['Region',   client.region||'—'],

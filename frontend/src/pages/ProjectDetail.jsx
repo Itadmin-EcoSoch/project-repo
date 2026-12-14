@@ -467,6 +467,12 @@ export default function ProjectDetail() {
                   👤 {client.name}
                 </span>
               )}
+              {client?.phone && (
+                <a href={`tel:${String(client.phone).replace(/[^\d+]/g, '')}`}
+                   style={{fontSize:11,color:'rgba(255,255,255,.75)',fontWeight:600,textDecoration:'none'}}>
+                  📞 {client.phone}
+                </a>
+              )}
               {proj.area && <span style={{fontSize:11,color:'rgba(255,255,255,.6)',fontWeight:500}}>📍 {proj.area}</span>}
               {proj.size_kwp && <span style={{fontSize:11,color:'rgba(255,255,255,.6)',fontWeight:500}}>⚡ {proj.size_kwp} kWp</span>}
             </div>
