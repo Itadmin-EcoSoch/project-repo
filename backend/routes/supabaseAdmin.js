@@ -29,7 +29,12 @@ router.post('/backfill', requireRole('Admin', 'Super Admin'), async (req, res, n
     }
 
     const only = String(req.query.table || '').trim();
-    const tables = only ? [only] : supa.MIRRORED;
+    /*  Change_Requests began life in Supabase, not the Sheet — there is no
+        legacy tab to seed it from, and the Sheet copy (if any) is only ever a
+        write-through of what Supabase already holds. Left out of "all" so a
+        full backfill cannot fail on a missing tab; ask for it by name if the
+        Sheet copy ever needs re-pushing.                                    */
+    const tables = only ? [only] : supa.MIRRORED.filter(k => k !== 'change_requests');
     const result = {};
 
     for (const key of tables) {

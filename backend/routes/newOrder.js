@@ -20,6 +20,7 @@ const { buildNewOrderEmail, buildProjectUpdateEmail, FILE_COLUMNS,
         PROJECT_ROWS, SENDER_NAMES } = require('../lib/newOrderTemplate');
 const { sendMail: smtpSendMail, verifyMailer, checkFromAddress } = require('../utils/mailer');
 const { newOrderId } = require('../lib/uniqueId');
+const { toApi: crToApi } = require('./changeRequests');
 
 /*  Mail transport. 'appsscript' (default) sends through the Apps Script that
     already owns the sheet — the script's Google account is the sender, so no
@@ -679,6 +680,144 @@ router.post('/:projectId/send-update', async (req, res, next) => {
 });
 
 /* POST /api/new-order/test-send — plain diagnostic email, no project needed */
+/* ── CHANGE REQUEST EMAIL ───────────────────────────────────────────────
+   "Change Request CR-n - <project>", built from the CR row saved by
+   routes/changeRequests.js: the client's request, the Changes table, and
+   the revised files attached. Same transport, recipients and threading
+   headers as the update email above.                                   */
+
+async function loadCr(projectId, crId) {
+  const row = await db.get('change_requests', String(crId || ''), { fresh: true });
+  if (!row || String(row.Project_ID) !== String(projectId)) {
+    const e = new Error('Change Request not found for this project'); e.status = 404; throw e;
+  }
+  return crToApi(row);
+}
+
+/* POST /api/new-order/:projectId/cr-preview   body: { cr_id } */
+router.post('/:projectId/cr-preview', async (req, res, next) => {
+  try {
+    const { project, client } = await load(req.params.projectId);
+    const cr = await loadCr(project.Project_ID, req.body?.cr_id);
+
+    const email = buildProjectUpdateEmail({
+      client, project, changes: cr.changes,
+      updatedBy: cr.raised_by,
+      cr       : { label: cr.cr_label, details: cr.details },
+      options  : { appUrl: process.env.FRONTEND_URL || null },
+    });
+    const r = recipients();
+
+    res.json({
+      success: true,
+      data: {
+        ...email,
+        changes     : cr.changes,
+        cr,
+        recipients  : r.to,
+        cc          : r.cc,
+        test_mode   : r.testMode,
+        project_id  : project.Project_ID,
+        project_name: project.Project_Name,
+        threaded    : Boolean(project.New_Order_Message_Id),
+      },
+    });
+  } catch (err) {
+    if (err.status === 404) return res.status(404).json({ success: false, error: err.message });
+    next(err);
+  }
+});
+
+/* POST /api/new-order/:projectId/send-cr       body: { cr_id } */
+router.post('/:projectId/send-cr', async (req, res, next) => {
+  try {
+    const { project, client } = await load(req.params.projectId);
+    const cr = await loadCr(project.Project_ID, req.body?.cr_id);
+
+    /*  Attach what this CR introduced — the revised proposal and cost sheet,
+        plus Other Files if they changed — exactly as the update email does. */
+    const newPaths = changedFilePaths(cr.changes, project);
+    const newFiles = newPaths.length
+      ? await withTimeout(db.resolveFiles(newPaths), ATTACHMENT_TIMEOUT_MS, {}, 'CR attachment lookup')
+      : {};
+
+    const links = {}, nameByPath = {};
+    for (const [label, col] of Object.entries(FILE_LABEL_TO_COL)) {
+      const path = String(project[col] || '').split(',')[0].trim();
+      if (!path) continue;
+      const friendly = String(project[`${col}_Name`] || '').trim();
+      if (friendly) nameByPath[path] = friendly;
+      const info = newFiles[path];
+      if (info && info.view) links[label] = { view: info.view };
+    }
+    const attachments = attachmentsFrom(newFiles, nameByPath);
+
+    const email = buildProjectUpdateEmail({
+      client, project, changes: cr.changes, links,
+      updatedBy: cr.raised_by,
+      cr       : { label: cr.cr_label, details: cr.details },
+      options  : { appUrl: process.env.FRONTEND_URL || null },
+    });
+
+    const r = recipients();
+    const parentId = project.New_Order_Message_Id || null;
+    const result = await sendMail({
+      to: r.to, cc: r.cc,
+      senderName: SENDER_NAMES.cr,
+      subject: email.subject, html: email.html, text: email.text,
+      replyTo: (r.to && r.to.length ? r.to.join(',') : undefined),
+      inReplyTo : parentId || undefined,
+      references: parentId || undefined,
+      attachments,
+    });
+
+    const sentAt = new Date().toISOString();
+    const sentBy = req.user?.email || cr.raised_by || 'app';
+
+    /*  Only a send the mail server accepted marks the CR as emailed, so the
+        project page keeps offering "Send email" after a failed attempt.  */
+    if (result.sent) {
+      await db.update('change_requests', cr.id, { Email_Sent_At: sentAt, Email_Sent_By: sentBy })
+        .catch(e => console.warn(`[cr] could not stamp ${cr.cr_label} as emailed: ${e.message}`));
+    }
+
+    const logId = await newOrderId();
+    db.insert('order_log', {
+      Order_Id    : logId,
+      Project_ID  : project.Project_ID,
+      Client_Id   : project.Client_Id || '',
+      Client_Type : 'existing',
+      Submitted_By: sentBy,
+      Submitted_At: sentAt,
+      Note        : `Change Request ${cr.cr_label} (${cr.changes.length} field${cr.changes.length===1?'':'s'}) ` +
+                    `${result.sent ? 'emailed to' : 'NOT sent — intended for'} ${r.to.join(', ')}`,
+    }).catch(() => {});
+
+    res.json({
+      success: true,
+      data: {
+        sent      : result.sent,
+        reason    : result.reason || null,
+        subject   : email.subject,
+        cr_label  : cr.cr_label,
+        changes   : cr.changes,
+        recipients: result.to,
+        cc        : result.cc || [],
+        message_id: result.messageId || null,
+        attached  : (result.attached || []).map(a => a.name),
+        attachments_skipped: result.skipped || [],
+        threaded  : Boolean(parentId),
+        test_mode : r.testMode,
+        sent_at   : sentAt,
+      },
+    });
+  } catch (err) {
+    if (err.status === 404) return res.status(404).json({ success: false, error: err.message });
+    console.error('[new-order] CR send failed:', err);
+    res.status(500).json({ success: false, error: `Could not send the Change Request: ${err.message}` });
+  }
+});
+
 router.post('/test-send', async (req, res) => {
   try {
     const r = recipients();

@@ -114,6 +114,7 @@ app.use('/api/clients',  clientsRouter);
 app.use('/api/projects', projectsRouter);
 app.use('/api/orders',   ordersRouter);
 app.use('/api/new-order', newOrderRouter);   // New Order Form email
+app.use('/api/change-requests', require('./routes/changeRequests'));   // CR-n on a logged project
 app.use('/api/amc-schedule', amcScheduleRouter);   // AMC contracts + generated schedules
 app.use('/api/amc',      amcRouter);
 app.use('/api/uploads',  uploadsRouter);   // real file attachment → Drive

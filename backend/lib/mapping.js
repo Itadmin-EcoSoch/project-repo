@@ -211,7 +211,29 @@ const dropdown_options = {
   updated_at: 'Last_Updated_Date',
 };
 
-const MAP = { clients, projects, amc_contracts, amc_tasks, amc_payments, tickets, users, launcher, dropdown_options };
+/* ── CHANGE REQUESTS ─────────────────────────────────────────────────────
+   One row per Change Request raised on a project after it was logged
+   (routes/changeRequests.js). CR_No counts per project: 1, 2, 3…, shown as
+   "CR-2". Changes holds the [{label, from, to}] rows of the edit, as JSON. */
+const change_requests = {
+  id             : 'CR_Id',
+  project_id     : 'Project_ID',
+  cr_no          : 'CR_No',
+  details        : 'Request_Details',
+  changes        : 'Changes',
+  proposal       : 'Proposal',
+  proposal_name  : 'Proposal_Name',
+  quote_sheet    : 'Quote_Sheet',
+  quote_sheet_name: 'Quote_Sheet_Name',
+  files          : 'Files',
+  files_name     : 'Files_Name',
+  raised_by      : 'Raised_By',
+  raised_at      : 'Raised_Date',
+  email_sent_at  : 'Email_Sent_At',
+  email_sent_by  : 'Email_Sent_By',
+};
+
+const MAP = { clients, projects, amc_contracts, amc_tasks, amc_payments, tickets, users, launcher, dropdown_options, change_requests };
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 

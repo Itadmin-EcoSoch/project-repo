@@ -170,6 +170,7 @@ const PROFILES = {
   amc_payments : { keyCol: 'Payment_Id',  ...ANY_CASE },
   order_log    : { keyCol: 'Order_Id',    ...ANY_CASE },
   status_log   : { keyCol: 'Log_Id',      ...ANY_CASE },
+  change_requests: { keyCol: 'CR_Id',     ...ANY_CASE },
 };
 
 function profile(table) {
@@ -317,12 +318,13 @@ const newAmcTaskId     = (opts = {}) => newUniqueId('amc_tasks',     opts);
 const newAmcPaymentId  = (opts = {}) => newUniqueId('amc_payments',  opts);
 const newOrderId       = (opts = {}) => newUniqueId('order_log',     opts);
 const newStatusLogId   = (opts = {}) => newUniqueId('status_log',    opts);
+const newChangeRequestId = (opts = {}) => newUniqueId('change_requests', opts);
 
 module.exports = {
   newUniqueId, newUniqueIds,
   newProjectId, newClientId, newTicketId,
   newAmcId, newAmcTaskId, newAmcPaymentId,
-  newOrderId, newStatusLogId,
+  newOrderId, newStatusLogId, newChangeRequestId,
   takenIds, mintId,
   isValidId, isValidProjectId, isValidClientId,
   PROFILES,

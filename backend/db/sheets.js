@@ -49,6 +49,10 @@ const TABLE_NAMES = {
       matching entry in Code.gs's TABLES map before this works; see the setup
       note at the top of routes/dropdownOptions.js.                          */
   dropdown_options: 'Dropdown_Options',
+  /*  Change Requests (routes/changeRequests.js). Lives in Supabase; the Sheet
+      tab is only written as a copy when SHEET_WRITE_THROUGH is on, and needs
+      a matching entry in Code.gs's TABLES map for that copy to land.     */
+  change_requests: 'Change_Requests',
 };
 
 /* ───────────────────────── transport ───────────────────────── */
@@ -301,6 +305,7 @@ const ID_COL = {
   amc_tasks: 'AMC_Task_Id', amc_payments: 'Payment_Id', tickets: 'Ticket_Id',
   users: 'Email', launcher: 'App_Id', order_log: 'Order_Id', status_log: 'Log_Id',
   add_months: '_ComputedKey', dropdown_options: 'Option_Id',
+  change_requests: 'CR_Id',
 };
 
 /* ──────────────── in-memory query engine ──────────────── */

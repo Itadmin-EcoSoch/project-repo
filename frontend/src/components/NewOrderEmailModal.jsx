@@ -16,9 +16,11 @@ import { C } from '../pages/formKit';
 */
 export default function NewOrderEmailModal({
   projectId, projectName, onClose, onSent,
-  mode = 'new',        // 'new' = New Order Form, 'update' = changed-fields reply
+  mode = 'new',        // 'new' = New Order Form, 'update' = changed-fields reply,
+                       // 'cr' = Change Request email for crId
   changes = [],        // required when mode==='update'
   updatedBy = '',
+  crId = null,         // required when mode==='cr'
 }) {
   const [preview, setPreview] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -37,7 +39,9 @@ export default function NewOrderEmailModal({
 
     setLoading(true); setError(null); setSent(null); setForce(false); setPreview(null);
 
-    const req = mode === 'update'
+    const req = mode === 'cr'
+      ? api.post(`/api/new-order/${encodeURIComponent(projectId)}/cr-preview`, { cr_id: crId })
+      : mode === 'update'
       ? api.post(`/api/new-order/${encodeURIComponent(projectId)}/update-preview`, { changes, updatedBy })
       : api.get(`/api/new-order/${encodeURIComponent(projectId)}/preview`);
 
@@ -48,7 +52,7 @@ export default function NewOrderEmailModal({
 
     return () => { dead = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, projectId, mode, attempt]);
+  }, [open, projectId, mode, crId, attempt]);
 
   /* ── Escape closes ── */
   useEffect(() => {
@@ -61,11 +65,15 @@ export default function NewOrderEmailModal({
   const send = useCallback(async () => {
     setSending(true); setError(null);
     try {
-      const url = mode === 'update'
+      const url = mode === 'cr'
+        ? `/api/new-order/${encodeURIComponent(projectId)}/send-cr`
+        : mode === 'update'
         ? `/api/new-order/${encodeURIComponent(projectId)}/send-update`
         : `/api/new-order/${encodeURIComponent(projectId)}/send`;
 
-      const res  = await api.post(url, mode === 'update' ? { changes, updatedBy } : { force });
+      const res  = await api.post(url,
+        mode === 'cr'     ? { cr_id: crId } :
+        mode === 'update' ? { changes, updatedBy } : { force });
       const data = res?.data ?? res;
       setSent(data);
 
@@ -84,7 +92,7 @@ export default function NewOrderEmailModal({
     } finally {
       setSending(false);
     }
-  }, [projectId, force, onSent, mode, changes, updatedBy]);
+  }, [projectId, force, onSent, mode, changes, updatedBy, crId]);
 
   if (!open) return null;
 
@@ -110,7 +118,9 @@ export default function NewOrderEmailModal({
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={C.primary} strokeWidth="2" strokeLinecap="round">
                 <rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>
               </svg>
-              {mode === 'update' ? 'Send project update' : 'Send New Order Form'}
+              {mode === 'cr'
+                ? `Send Change Request${preview?.cr?.cr_label ? ` ${preview.cr.cr_label}` : ''}`
+                : mode === 'update' ? 'Send project update' : 'Send New Order Form'}
             </div>
             <div style={{ fontSize:11, color:C.text3, marginTop:3, wordBreak:'break-word' }}>
               {preview
@@ -148,12 +158,14 @@ export default function NewOrderEmailModal({
         )}
 
         {/* update-mode context */}
-        {mode === 'update' && preview && (
+        {(mode === 'update' || mode === 'cr') && preview && (
           <div style={{ padding:'8px 18px', borderBottom:`1px solid ${C.border}`,
                         fontSize:11.5, color:C.text2, background:'#fff' }}>
             <b>{preview.changes?.length || 0}</b> changed field
             {(preview.changes?.length || 0) === 1 ? '' : 's'}
-            {preview.threaded
+            {mode === 'cr'
+              ? <> · new proposal & cost sheet attached</>
+              : preview.threaded
               ? <> · replies into the original New Order email thread</>
               : <span style={{ color:C.warning }}> · sent as a new message </span>}
           </div>
@@ -245,7 +257,7 @@ export default function NewOrderEmailModal({
                        fontSize:12.5, fontWeight:700, color:'#fff',
                        cursor: (sending||loading||!preview)?'not-allowed':'pointer',
                        display:'flex', alignItems:'center', gap:7 }}>
-              {sending ? 'Sending…' : force ? 'Send again' : mode === 'update' ? '✉ Send update' : '✉ Send to team'}
+              {sending ? 'Sending…' : force ? 'Send again' : mode === 'cr' ? '✉ Send Change Request' : mode === 'update' ? '✉ Send update' : '✉ Send to team'}
             </button>
           )}
         </div>

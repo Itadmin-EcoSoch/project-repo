@@ -96,6 +96,7 @@ const S = {
 const SENDER_NAMES = {
   new   : process.env.MAIL_SENDER_NAME        || 'New Sales Order',
   update: process.env.MAIL_SENDER_NAME_UPDATE || 'Updated Sales Order',
+  cr    : process.env.MAIL_SENDER_NAME_CR     || 'Change Request',
 };
 
 const SUBJECT_PREFIX = {
@@ -508,8 +509,12 @@ function buildNewOrderEmail({ client = {}, project = {}, files = {}, addedBy = '
  *               Supplied by routes/newOrder.js, which has already resolved the
  *               paths in order to attach them.
  */
+/*  cr — { label: 'CR-2', details } turns this into the Change Request email:
+         its own subject ("Change Request CR-2 - <project>", no "Re:" so it
+         stands out in the inbox), a CR headline, and the client's request
+         printed above the Changes table.                                  */
 function buildProjectUpdateEmail({ client = {}, project = {}, changes = [],
-                                   updatedBy = '', links = {}, options = {} }) {
+                                   updatedBy = '', links = {}, options = {}, cr = null }) {
   const opts = { appUrl: null, ...options };
 
   const projName = String(project.Project_Name || '').trim();
@@ -517,12 +522,29 @@ function buildProjectUpdateEmail({ client = {}, project = {}, changes = [],
       distinguishable from the original at a glance. Threading is unaffected:
       Gmail groups on the In-Reply-To / References headers the caller sets,
       not on the subject text.                                              */
-  const subject  = `Re: ${buildSubject(project, client, { updated: true })}`;
+  const subject  = cr
+    ? `Change Request ${cr.label} - ${projName || buildSubject(project, client).replace(SUBJECT_PREFIX.new, '')}`
+    : `Re: ${buildSubject(project, client, { updated: true })}`;
   const who      = String(updatedBy || '').trim();
   const when     = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 
-  const headline = `${changes.length} field${changes.length === 1 ? '' : 's'} updated on ${projName}` +
-                   `${who ? ` by ${who}` : ''}`;
+  const headline = cr
+    ? `Change Request ${cr.label} on ${projName}${who ? ` raised by ${who}` : ''} · ` +
+      `${changes.length} field${changes.length === 1 ? '' : 's'} changed`
+    : `${changes.length} field${changes.length === 1 ? '' : 's'} updated on ${projName}` +
+      `${who ? ` by ${who}` : ''}`;
+
+  /*  The client's request, in the salesperson's words — the WHY behind the
+      Changes table, and the first thing operations needs to read.         */
+  const crDetails = String(cr?.details || '').trim();
+  const crBlock = cr
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" ` +
+      `style="width:100%;border-collapse:collapse;margin:0">` +
+        `<tr><td style="${S.section}">Client's request (${esc(cr.label)})</td></tr>` +
+      `</table>` +
+      `<p style="${S.para};font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1d272c;` +
+      `white-space:pre-wrap;margin:0 0 18px 0">${esc(crDetails || '—')}</p>`
+    : '';
 
   const head = ['Field', 'Before', 'After'].map(h =>
     `<td${h === 'Field' ? ' width="220"' : ''} style="${S.label};background:#eef2f3">${esc(h)}</td>`
@@ -581,6 +603,7 @@ function buildProjectUpdateEmail({ client = {}, project = {}, changes = [],
       `</td></tr>` +
       `<tr><td style="${S.pad}">` +
         openLink +
+        crBlock +
         `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" ` +
         `style="width:100%;border-collapse:collapse;margin:0">` +
           `<tr><td style="${S.section}">Changes</td></tr>` +
@@ -597,6 +620,7 @@ function buildProjectUpdateEmail({ client = {}, project = {}, changes = [],
 
   const text =
     `${headline}\n\n` +
+    (cr ? `Client's request (${cr.label}):\n${crDetails || '—'}\n\nChanges:\n` : '') +
     changes.map(c => `${c.label}\n  before: ${c.from ?? '—'}\n  after : ${c.to ?? '—'}\n`).join('\n') +
     `\nClient: ${client.Client_Name || project.Client_Name || '—'}\nUpdated ${when}\n\n` +
     `Sent from Project Repository — EcoSoch Project Repository\n`;

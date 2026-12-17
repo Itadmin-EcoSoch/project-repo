@@ -28,6 +28,7 @@ const TABLE = {
   users:        'Users',
   launcher:     'Launcher',
   dropdown_options: 'dropdowns',
+  change_requests : 'Change_Requests',
 };
 const EXTRA = {
   tickets: [

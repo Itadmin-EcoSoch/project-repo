@@ -33,6 +33,7 @@ const TABLE = {
   users:        'Users',
   launcher:     'Launcher',
   dropdown_options: 'dropdowns',
+  change_requests : 'Change_Requests',
 };
 
 /* Sheet columns that exist in the tables but aren't in the app field-map. */

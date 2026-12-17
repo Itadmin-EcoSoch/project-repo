@@ -12,7 +12,7 @@
     email, and still offers the threaded "Updated Order" message afterwards.
 --------------------------------------------------------------------------- */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
@@ -25,9 +25,19 @@ import {
   toDateInput, toYesNo, amcSetupPayload,
 } from '../lib/projectFields';
 
-import { C, page, Footer } from './formKit';
+import { C, page, Footer, STextarea, fieldLabel, reqStar, errMsg } from './formKit';
 
-export default function EditProject() {
+/*  mode='cr' — CHANGE REQUEST (route /projects/:id/change-request)
+
+    Same form, same save, plus:
+      · "What has the client asked to change?" — required
+      · the Proposal and Cost Breakdown Sheet must be REPLACED (Other Files
+        stays optional)
+      · Submit saves the edit, records it as CR-n on the project
+        (POST /api/change-requests) and opens the "Change Request CR-n"
+        email instead of the ordinary "Updated Order" one.              */
+export default function EditProject({ mode = 'edit' }) {
+  const isCr     = mode === 'cr';
   const { id }   = useParams();
   const navigate = useNavigate();
   const { user, isAdmin } = useAuth();
@@ -49,6 +59,20 @@ export default function EditProject() {
 
   const [savedChanges, setSavedChanges] = useState(null);
   const [emailOpen,    setEmailOpen]    = useState(false);
+
+  /* Change Request mode only */
+  const [crDetails, setCrDetails] = useState('');
+  const [crNext,    setCrNext]    = useState('');      // "CR-3", the number this one will get
+  const [cr,        setCr]        = useState(null);    // the CR once it has been recorded
+  const [crBusy,    setCrBusy]    = useState(false);
+  const loadedFiles = useRef(null);                     // the files the project had when opened
+
+  useEffect(() => {
+    if (!isCr) return;
+    api.get(`/api/change-requests?project_id=${encodeURIComponent(id)}`)
+      .then(res => setCrNext(res?.next_label || res?.data?.next_label || ''))
+      .catch(() => setCrNext(''));
+  }, [id, isCr]);
 
   useEffect(() => {
     api.get(`/api/projects/${id}`)
@@ -241,6 +265,7 @@ export default function EditProject() {
         }
         setForm(merged);
         setOriginal(merged);
+        loadedFiles.current = { proposalFile: merged.proposalFile, quoteSheet: merged.quoteSheet };
         if (Array.isArray(p.status_options)) setStatusOptions(p.status_options);
         if (p.status_rule?.reason)           setStatusReason(p.status_rule.reason);
       })
@@ -360,6 +385,25 @@ export default function EditProject() {
 
   function validate() {
     const e = validateProject(form);
+    if (isCr) {
+      /*  What makes it a Change Request: the client's ask is written down,
+          and the revised proposal and cost sheet are uploaded with it.  */
+      if (!crDetails.trim()) e.crDetails = 'Describe what the client has asked to change';
+      const was = loadedFiles.current || {};
+      if (!form.proposalFile || form.proposalFile === was.proposalFile) {
+        e.proposalFile = 'Upload the updated proposal for this Change Request';
+      }
+      if (!form.quoteSheet || form.quoteSheet === was.quoteSheet) {
+        e.quoteSheet = 'Upload the updated Cost Breakdown Sheet for this Change Request';
+      }
+      if (e.crDetails) {
+        setErrors(e);
+        toast.error(e.crDetails);
+        requestAnimationFrame(() => document.getElementById('cr-details')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+        return false;
+      }
+    }
     setErrors(e);
     if (!Object.keys(e).length) return true;
     const first = ALL_FIELDS.find(f => e[f.name] && isVisible(f, form));
@@ -454,6 +498,32 @@ export default function EditProject() {
     }
   }
 
+  /*  Change Request submit: save the edit exactly as Save Changes does, then
+      record it as CR-n and open its email. A second submit (say the email
+      preview was closed to fix something) updates the SAME CR rather than
+      raising another — the backend merges the change rows.              */
+  async function submitCr() {
+    const changes = await save();
+    if (!changes) return;                    // validation failed or save errored
+    setCrBusy(true);
+    try {
+      const body = { details: crDetails.trim(), changes };
+      const res  = cr
+        ? await api.patch(`/api/change-requests/${encodeURIComponent(cr.id)}`, body)
+        : await api.post('/api/change-requests', { ...body, project_id: id });
+      const rec  = res?.data ?? res;
+      setCr(rec);
+      toast.success(`${rec.cr_label} recorded`);
+      setEmailOpen(true);
+    } catch (err) {
+      /*  The project edit above is already saved; only the CR record failed.
+          Submitting again re-sends the same change rows, so nothing is lost. */
+      toast.error(err.message || 'Could not record the Change Request — press Submit again');
+    } finally {
+      setCrBusy(false);
+    }
+  }
+
   if (notFound) return (
     <div style={{ padding: '48px 24px', textAlign: 'center' }}>
       <div style={{ fontSize: 40, marginBottom: 12 }}>📁</div>
@@ -472,12 +542,40 @@ export default function EditProject() {
     <div style={page}>
       <div style={{ background: 'var(--white)', borderBottom: `1px solid ${C.border}`,
                     padding: '13px 18px', boxShadow: '0 1px 4px rgba(0,0,0,.04)' }}>
-        <div style={{ fontSize: 14, fontWeight: 800, color: C.text1 }}>Edit Project</div>
+        <div style={{ fontSize: 14, fontWeight: 800, color: C.text1 }}>
+          {isCr ? `Change Request${(cr?.cr_label || crNext) ? ` · ${cr?.cr_label || crNext}` : ''}` : 'Edit Project'}
+        </div>
         <div style={{ fontSize: 11, color: C.text3, marginTop: 2, whiteSpace: 'nowrap',
                       overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {proj?.name || id}
         </div>
       </div>
+
+      {isCr && (
+        <div id="cr-details" style={{ margin: '14px 16px 4px', padding: '14px 16px', background: 'var(--white)',
+                      border: `1.5px solid ${errors.crDetails ? '#fca5a5' : C.accent}`, borderRadius: 14 }}>
+          <div style={{ fontSize: 12, color: C.text2, lineHeight: 1.6, marginBottom: 12 }}>
+            Use this when the client asks for a change after the project was logged.
+            Describe the request, <b>upload the updated Proposal and Cost Breakdown Sheet</b>{' '}
+            (Other Files is optional), and update any fields below that the change affects.
+            Submitting saves the project and emails the team as{' '}
+            <b>Change Request {cr?.cr_label || crNext || 'CR-n'}</b>.
+          </div>
+          <label style={fieldLabel}>
+            What has the client asked to change?<span style={reqStar}>*</span>
+          </label>
+          <STextarea value={crDetails} hasError={!!errors.crDetails}
+                     placeholder="e.g. Add 2 more batteries (5 kWh each); remove the monitoring kit"
+                     onChange={e => { setCrDetails(e.target.value); setErrors(x => ({ ...x, crDetails: undefined })); }} />
+          {errors.crDetails && <div style={errMsg}>⚠ {errors.crDetails}</div>}
+          {cr && !emailOpen && (
+            <div style={{ marginTop: 10, fontSize: 12, color: '#92400e' }}>
+              {cr.cr_label} is saved but its email has not been sent yet — press{' '}
+              <b>Submit Change Request</b> again to send it.
+            </div>
+          )}
+        </div>
+      )}
 
       <ProjectFormFields form={form} set={set} errors={errors} projectId={id}
                          statusOptions={statusOptions} isAdmin={isAdmin}
@@ -496,7 +594,7 @@ export default function EditProject() {
         </div>
       )}
 
-      {savedChanges && savedChanges.length > 0 && (
+      {!isCr && savedChanges && savedChanges.length > 0 && (
         <div style={{ margin: '0 16px 12px', padding: '11px 14px', background: '#ecfdf5',
                       border: '1px solid #a7f3d0', borderRadius: 12 }}>
           <div style={{ fontSize: 12, color: '#065f46', lineHeight: 1.55 }}>
@@ -506,6 +604,16 @@ export default function EditProject() {
         </div>
       )}
 
+      {isCr ? (
+        <Footer
+          onSecondary={() => navigate(`/projects/${id}`)}
+          secondaryLabel="Cancel"
+          onPrimary={submitCr}
+          primaryLabel={saving || crBusy ? 'Saving…' : `✓ Submit Change Request`}
+          primaryColor={C.primary}
+          disabled={saving || crBusy}
+        />
+      ) : (
       <Footer
         onSecondary={() => navigate(`/projects/${id}`)}
         secondaryLabel="Cancel"
@@ -518,11 +626,13 @@ export default function EditProject() {
         primaryColor={C.primary}
         disabled={saving || !savedChanges || savedChanges.length === 0}
       />
+      )}
 
       <ProjectUpdateEmailModal
         projectId={emailOpen ? id : null}
         projectName={proj?.name}
-        mode="update"
+        mode={isCr ? 'cr' : 'update'}
+        crId={cr?.id || null}
         changes={savedChanges || []}
         onClose={() => setEmailOpen(false)}
         onSent={() => { setEmailOpen(false); navigate(`/projects/${id}`); }}

@@ -481,6 +481,8 @@ export default function ProjectDetail() {
           <div style={{display:'flex',gap:8,flexWrap:'wrap',flexShrink:0}}>
             <HeroAction icon="✏️" label="Edit"
                         onClick={()=>navigate(`/projects/${id}/edit`, { state:{ from: backTo } })} />
+            <HeroAction icon="📝" label="Change Request"
+                        onClick={()=>navigate(`/projects/${id}/change-request`, { state:{ from: backTo } })} />
             <HeroAction icon="📅" label="AMC Contracts"
                         onClick={()=>scrollToSection('amc-contracts-section')} />
             <HeroAction icon="📎" label="Attachments"
@@ -601,6 +603,9 @@ export default function ProjectDetail() {
         }
       </div>
 
+      <ChangeRequests projectId={id} projectName={proj.name} fileLinks={fileLinks}
+                      onRaise={() => navigate(`/projects/${id}/change-request`, { state:{ from: backTo } })} />
+
       <div id="attachments-section" style={{ scrollMarginTop: 90 }}>
         <Attachments projectId={id} />
       </div>
@@ -610,6 +615,146 @@ export default function ProjectDetail() {
         projectName={proj.name}
         mode="new"
         onClose={() => setEmailOpen(false)} />
+    </div>
+  );
+}
+
+/* ── change requests ─────────────────────────────────────────────────────
+   Every CR raised on this project, newest first: what the client asked for,
+   the fields it changed, the files sent with it, and whether its email went
+   out. A CR whose email was never sent (preview closed, or the send failed)
+   offers "Send email" right here.                                         */
+
+function fmtWhen(v) {
+  if (!v) return '—';
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? String(v)
+    : d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function ChangeRequests({ projectId, projectName, fileLinks = {}, onRaise }) {
+  const [rows, setRows]       = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen]       = useState(null);    // CR id expanded
+  const [sendFor, setSendFor] = useState(null);    // CR id whose email is being sent
+  const [tick, setTick]       = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    api.get(`/api/change-requests?project_id=${encodeURIComponent(projectId)}`)
+      .then(r => { if (alive) setRows(r?.data ?? []); })
+      .catch(() => { if (alive) setRows([]); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [projectId, tick]);
+
+  const fileLink = (f, label) => {
+    if (!f?.path) return null;
+    const href = fileLinks[f.path]?.view;
+    const name = f.name || String(f.path).split('/').pop();
+    return (
+      <div style={{ fontSize: 12, marginTop: 3 }}>
+        <span style={{ color: 'var(--text-muted)' }}>{label}: </span>
+        {href
+          ? <a href={href} target="_blank" rel="noreferrer" style={{ color: 'var(--brand, #0b6e4f)', fontWeight: 600 }}>{name}</a>
+          : <span style={{ fontWeight: 600 }}>{name}</span>}
+      </div>
+    );
+  };
+
+  return (
+    <div className="detail-section" id="change-requests-section" style={{ scrollMarginTop: 90 }}>
+      <div className="detail-section-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        📝 Change Requests
+        <span style={{background:'var(--slate-200)',color:'var(--text-muted)',borderRadius:10,padding:'1px 7px',fontSize:10,fontWeight:700}}>
+          {rows.length}
+        </span>
+        <button onClick={onRaise}
+          style={{ marginLeft: 'auto', border: '1px solid var(--slate-200)', background: 'var(--white)',
+                   borderRadius: 8, padding: '4px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                   color: 'var(--text-head)' }}>
+          + Raise Change Request
+        </button>
+      </div>
+
+      {loading
+        ? <div style={{padding:'20px',textAlign:'center',color:'var(--text-muted)',fontSize:12}}>Loading…</div>
+        : rows.length === 0
+        ? <div style={{padding:'20px',textAlign:'center',color:'var(--text-muted)',fontSize:12}}>No change requests</div>
+        : rows.map(cr => {
+            const expanded = open === cr.id;
+            return (
+              <div key={cr.id} style={{ borderTop: '1px solid var(--slate-100, #f1f5f9)', padding: '11px 14px' }}>
+                <div onClick={() => setOpen(expanded ? null : cr.id)}
+                     style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
+                  <span style={{ background: 'var(--brand-l, #e7f5ef)', color: 'var(--brand, #0b6e4f)', borderRadius: 8,
+                                 padding: '3px 9px', fontSize: 11, fontWeight: 800, flexShrink: 0 }}>{cr.cr_label}</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-head)',
+                                  whiteSpace: expanded ? 'pre-wrap' : 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {cr.details || '—'}
+                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 3 }}>
+                      {fmtWhen(cr.raised_at)} · {cr.raised_by || '—'} · {cr.changes.length} field{cr.changes.length === 1 ? '' : 's'} changed ·{' '}
+                      {cr.email_sent_at
+                        ? <span style={{ color: '#15803d', fontWeight: 700 }}>emailed</span>
+                        : <span style={{ color: '#b45309', fontWeight: 700 }}>email not sent</span>}
+                    </div>
+                  </div>
+                  {!cr.email_sent_at && (
+                    <button onClick={e => { e.stopPropagation(); setSendFor(cr.id); }}
+                      style={{ border: 'none', background: 'var(--brand, #0b6e4f)', color: '#fff', borderRadius: 8,
+                               padding: '6px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer', flexShrink: 0 }}>
+                      ✉ Send email
+                    </button>
+                  )}
+                  <span style={{ color: 'var(--text-muted)', fontSize: 14 }}>{expanded ? '▾' : '›'}</span>
+                </div>
+
+                {expanded && (
+                  <div style={{ marginTop: 10, paddingLeft: 4 }}>
+                    {cr.changes.length > 0 && (
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, marginBottom: 8 }}>
+                        <thead>
+                          <tr style={{ textAlign: 'left', color: 'var(--text-muted)', fontSize: 10.5, textTransform: 'uppercase' }}>
+                            <th style={{ padding: '5px 8px' }}>Field</th>
+                            <th style={{ padding: '5px 8px' }}>Before</th>
+                            <th style={{ padding: '5px 8px' }}>After</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {cr.changes.map(c => (
+                            <tr key={c.label} style={{ borderTop: '1px solid var(--slate-100, #f1f5f9)' }}>
+                              <td style={{ padding: '6px 8px', fontWeight: 600 }}>{c.label}</td>
+                              <td style={{ padding: '6px 8px', color: 'var(--text-muted)' }}>{c.from || '—'}</td>
+                              <td style={{ padding: '6px 8px', fontWeight: 600 }}>{c.to || '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                    {fileLink(cr.files.proposal, 'Proposal')}
+                    {fileLink(cr.files.quote_sheet, 'Cost Breakdown Sheet')}
+                    {cr.changes.some(c => c.label === 'Other Files') && fileLink(cr.files.files, 'Other Files')}
+                    {cr.email_sent_at && (
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6 }}>
+                        Emailed {fmtWhen(cr.email_sent_at)}{cr.email_sent_by ? ` by ${cr.email_sent_by}` : ''}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+      <NewOrderEmailModal
+        projectId={sendFor ? projectId : null}
+        projectName={projectName}
+        mode="cr"
+        crId={sendFor}
+        onClose={() => setSendFor(null)}
+        onSent={() => { setSendFor(null); setTick(t => t + 1); }} />
     </div>
   );
 }

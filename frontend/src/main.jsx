@@ -172,6 +172,12 @@ ReactDOM.createRoot(document.getElementById("root")).render(
             element={<EditProject />}
           />
 
+          {/* Change Request: the Edit form + the client's ask + new proposal/cost sheet */}
+          <Route
+            path="/projects/:id/change-request"
+            element={<EditProject mode="cr" key="cr" />}
+          />
+
           {/* ── Solar Care ──────────────────────────────────────────
               The hierarchy, top to bottom:
                 /solar-care                        every client
