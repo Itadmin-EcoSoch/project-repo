@@ -479,17 +479,19 @@ export default function ProjectDetail() {
           </div>
 
           <div style={{display:'flex',gap:8,flexWrap:'wrap',flexShrink:0}}>
-            <HeroAction icon="✏️" label="Edit"
+            <HeroAction icon="✏️" label="Edit Project"
                         onClick={()=>navigate(`/projects/${id}/edit`, { state:{ from: backTo } })} />
-            <HeroAction icon="📝" label="Change Request"
+            <HeroAction icon="📝" label="Raise Change Request"
                         onClick={()=>navigate(`/projects/${id}/change-request`, { state:{ from: backTo } })} />
-            <HeroAction icon="📅" label="AMC Contracts"
+            <HeroAction icon="🗂️" label="View Change Requests"
+                        onClick={()=>scrollToSection('change-requests-section')} />
+            <HeroAction icon="📅" label="View AMC Contracts"
                         onClick={()=>scrollToSection('amc-contracts-section')} />
-            <HeroAction icon="📎" label="Attachments"
+            <HeroAction icon="📎" label="View Attachments"
                         onClick={()=>scrollToSection('attachments-section')} />
-            <HeroAction icon="✉️" label="New Order Email"
+            <HeroAction icon="✉️" label="Trigger New Order Email"
                         onClick={()=>setEmailOpen(true)} />
-            <HeroAction icon="⚡" label="Solar Care"
+            <HeroAction icon="⚡" label="View SolarCare"
                         onClick={()=>navigate(`/projects/${id}/solar-care`, { state:{ from: backTo } })} />
             <HeroAction icon="🎫" label="Raise a ticket"
                         onClick={()=>navigate(`/projects/${id}/tickets/new`, { state:{ from: backTo } })} />
@@ -615,6 +617,34 @@ export default function ProjectDetail() {
         projectName={proj.name}
         mode="new"
         onClose={() => setEmailOpen(false)} />
+
+      <ScrollJump />
+    </div>
+  );
+}
+
+/* ── floating "go to top / bottom" ───────────────────────────────────────
+   The page scrolls inside <main class="content-area">, not the window (see
+   AllProjects.jsx), so that is what these move — the window as a fallback.
+   Sits above the bottom navigation bar on the right.                    */
+function ScrollJump() {
+  const go = where => {
+    const el = document.querySelector('.content-area');
+    const top = where === 'top' ? 0 : (el ? el.scrollHeight : document.body.scrollHeight);
+    if (el && el.scrollHeight > el.clientHeight) el.scrollTo({ top, behavior: 'smooth' });
+    else window.scrollTo({ top, behavior: 'smooth' });
+  };
+  const btn = {
+    width: 40, height: 40, borderRadius: '50%', border: '1px solid var(--slate-200)',
+    background: 'var(--white)', color: 'var(--text-head)', fontSize: 17, fontWeight: 700,
+    cursor: 'pointer', boxShadow: '0 4px 14px rgba(15,23,42,.18)',
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+  };
+  return (
+    <div style={{ position: 'fixed', right: 16, bottom: 96, zIndex: 60,
+                  display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <button type="button" style={btn} title="Go to top" aria-label="Go to top" onClick={() => go('top')}>↑</button>
+      <button type="button" style={btn} title="Go to bottom" aria-label="Go to bottom" onClick={() => go('bottom')}>↓</button>
     </div>
   );
 }
@@ -686,9 +716,9 @@ function ChangeRequests({ projectId, projectName, fileLinks = {}, onRaise }) {
           {rows.length}
         </span>
         <button onClick={onRaise}
-          style={{ marginLeft: 'auto', border: '1px solid var(--slate-200)', background: 'var(--white)',
-                   borderRadius: 8, padding: '4px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer',
-                   color: 'var(--text-head)' }}>
+          style={{ marginLeft: 'auto', border: '1px solid #fdba74', background: '#ffedd5',
+                   borderRadius: 8, padding: '5px 11px', fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                   color: '#9a3412' }}>
           + Raise Change Request
         </button>
       </div>
