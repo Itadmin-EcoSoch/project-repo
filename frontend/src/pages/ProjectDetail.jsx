@@ -478,7 +478,19 @@ export default function ProjectDetail() {
             </div>
           </div>
 
-          <div style={{display:'flex',gap:8,flexWrap:'wrap',flexShrink:0}}>
+          {/*  Eight actions as a 4 x 2 block on the right, beside the title,
+               rather than one long row that drops below it and leaves the
+               header half empty. Two per row on a phone.                   */}
+          <style>{`
+            .pd-actions { display:grid; grid-template-columns:repeat(4, auto); gap:8px;
+                          margin-left:auto; justify-content:end; flex:0 1 auto; }
+            .pd-actions > button { width:100%; justify-content:flex-start; }
+            @media (max-width: 760px) {
+              .pd-actions { grid-template-columns:repeat(2, minmax(0, 1fr)); width:100%; margin-left:0; }
+              .pd-actions > button { white-space:normal; text-align:left; }
+            }
+          `}</style>
+          <div className="pd-actions">
             <HeroAction icon="✏️" label="Edit Project"
                         onClick={()=>navigate(`/projects/${id}/edit`, { state:{ from: backTo } })} />
             <HeroAction icon="📝" label="Raise Change Request"
