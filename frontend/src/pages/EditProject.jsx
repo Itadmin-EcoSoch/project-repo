@@ -12,7 +12,7 @@
     email, and still offers the threaded "Updated Order" message afterwards.
 --------------------------------------------------------------------------- */
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
@@ -22,8 +22,21 @@ import ProjectUpdateEmailModal from '../components/NewOrderEmailModal';
 import ProjectFormFields from './ProjectFormFields';
 import {
   emptyProjectForm, validateProject, toProjectPayload, ALL_FIELDS, isVisible,
-  toDateInput, toYesNo, amcSetupPayload,
+  toDateInput, toYesNo, amcSetupPayload, fileNameKey,
 } from '../lib/projectFields';
+
+/*  The Change Request's own uploads. They start EMPTY (the project's current
+    files are not carried in), carry CR wording, and are stored on the CR —
+    never patched onto the project, which keeps its original attachments.
+    Proposal and Cost Breakdown Sheet are required; Other Files is not.  */
+const CR_FILE_FIELDS = [
+  { name: 'quoteSheet',   col: 'Quote_Sheet', label: 'Updated Cost Breakdown Sheet', required: true  },
+  { name: 'proposalFile', col: 'Proposal',    label: 'Attach Updated Proposal:',     required: true  },
+  { name: 'siteFiles',    col: 'Files',       label: 'Other Files (optional)',       required: false },
+];
+const CR_OVERRIDES = Object.fromEntries(
+  CR_FILE_FIELDS.map(f => [f.name, { label: f.label, required: f.required, captureName: true }]));
+const CR_FILE_COLS = CR_FILE_FIELDS.flatMap(f => [f.col, `${f.col}_Name`]);
 
 import { C, page, Footer, STextarea, fieldLabel, reqStar, errMsg } from './formKit';
 
@@ -65,7 +78,6 @@ export default function EditProject({ mode = 'edit' }) {
   const [crNext,    setCrNext]    = useState('');      // "CR-3", the number this one will get
   const [cr,        setCr]        = useState(null);    // the CR once it has been recorded
   const [crBusy,    setCrBusy]    = useState(false);
-  const loadedFiles = useRef(null);                     // the files the project had when opened
 
   useEffect(() => {
     if (!isCr) return;
@@ -263,9 +275,20 @@ export default function EditProject({ mode = 'edit' }) {
             merged[f.name] = f.default;
           }
         }
-        setForm(merged);
         setOriginal(merged);
-        loadedFiles.current = { proposalFile: merged.proposalFile, quoteSheet: merged.quoteSheet };
+        if (isCr) {
+          /*  Empty upload boxes, so the salesperson cannot skip them by
+              leaving the project's existing files in place.            */
+          const blank = { ...merged };
+          for (const f of CR_FILE_FIELDS) {
+            const spec = ALL_FIELDS.find(x => x.name === f.name);
+            blank[f.name] = '';
+            if (spec) blank[fileNameKey(spec)] = '';
+          }
+          setForm(blank);
+        } else {
+          setForm(merged);
+        }
         if (Array.isArray(p.status_options)) setStatusOptions(p.status_options);
         if (p.status_rule?.reason)           setStatusReason(p.status_rule.reason);
       })
@@ -389,13 +412,9 @@ export default function EditProject({ mode = 'edit' }) {
       /*  What makes it a Change Request: the client's ask is written down,
           and the revised proposal and cost sheet are uploaded with it.  */
       if (!crDetails.trim()) e.crDetails = 'Describe what the client has asked to change';
-      const was = loadedFiles.current || {};
-      if (!form.proposalFile || form.proposalFile === was.proposalFile) {
-        e.proposalFile = 'Upload the updated proposal for this Change Request';
-      }
-      if (!form.quoteSheet || form.quoteSheet === was.quoteSheet) {
-        e.quoteSheet = 'Upload the updated Cost Breakdown Sheet for this Change Request';
-      }
+      delete e.siteFiles;                               // optional on a CR
+      if (!form.quoteSheet)   e.quoteSheet   = 'Upload the updated Cost Breakdown Sheet for this Change Request';
+      if (!form.proposalFile) e.proposalFile = 'Upload the updated proposal for this Change Request';
       if (e.crDetails) {
         setErrors(e);
         toast.error(e.crDetails);
@@ -424,6 +443,8 @@ export default function EditProject({ mode = 'edit' }) {
           lists "what changed" — a full patch would report everything.        */
       const full  = toProjectPayload(form);
       const before = toProjectPayload(original);
+      /*  A Change Request's files go to the CR, not the project row. */
+      if (isCr) for (const k of CR_FILE_COLS) { delete full[k]; delete before[k]; }
       const patch = {};
       for (const [k, v] of Object.entries(full)) {
         if (String(v ?? '') !== String(before[k] ?? '')) patch[k] = v;
@@ -436,6 +457,9 @@ export default function EditProject({ mode = 'edit' }) {
           never duplicates.                                                    */
       const amc = amcSetupPayload(form, id);
 
+      if (!Object.keys(patch).length && !amc && isCr) {
+        return savedChanges ?? [];       // a CR may change only files — that is fine
+      }
       if (!Object.keys(patch).length && !amc) {
         /*  Do NOT clear savedChanges here.
 
@@ -507,7 +531,13 @@ export default function EditProject({ mode = 'edit' }) {
     if (!changes) return;                    // validation failed or save errored
     setCrBusy(true);
     try {
-      const body = { details: crDetails.trim(), changes };
+      const files = {};
+      for (const f of CR_FILE_FIELDS) {
+        const spec = ALL_FIELDS.find(x => x.name === f.name);
+        files[f.col]           = form[f.name] || '';
+        files[`${f.col}_Name`] = (spec && form[fileNameKey(spec)]) || '';
+      }
+      const body = { details: crDetails.trim(), changes, files };
       const res  = cr
         ? await api.patch(`/api/change-requests/${encodeURIComponent(cr.id)}`, body)
         : await api.post('/api/change-requests', { ...body, project_id: id });
@@ -568,6 +598,13 @@ export default function EditProject({ mode = 'edit' }) {
                      placeholder="e.g. Add 2 more batteries (5 kWh each); remove the monitoring kit"
                      onChange={e => { setCrDetails(e.target.value); setErrors(x => ({ ...x, crDetails: undefined })); }} />
           {errors.crDetails && <div style={errMsg}>⚠ {errors.crDetails}</div>}
+          <a href="#pf-section-files"
+             onClick={e => { e.preventDefault();
+               document.getElementById('pf-section-files')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+             style={{ display: 'inline-block', marginTop: 10, fontSize: 12.5, fontWeight: 700,
+                      color: C.primary, textDecoration: 'underline', cursor: 'pointer' }}>
+            ↓ Go to file upload section
+          </a>
           {cr && !emailOpen && (
             <div style={{ marginTop: 10, fontSize: 12, color: '#92400e' }}>
               {cr.cr_label} is saved but its email has not been sent yet — press{' '}
@@ -578,6 +615,7 @@ export default function EditProject({ mode = 'edit' }) {
       )}
 
       <ProjectFormFields form={form} set={set} errors={errors} projectId={id}
+                         overrides={isCr ? CR_OVERRIDES : undefined}
                          statusOptions={statusOptions} isAdmin={isAdmin}
                          dropdownOptions={dropdownOptions}
                          onFieldBlur={(f) => { const e = validateProject(form); setErrors(prev => ({ ...prev, [f.name]: e[f.name] })); }} />

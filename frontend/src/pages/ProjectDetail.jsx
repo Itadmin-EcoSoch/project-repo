@@ -649,18 +649,33 @@ function ChangeRequests({ projectId, projectName, fileLinks = {}, onRaise }) {
     return () => { alive = false; };
   }, [projectId, tick]);
 
-  const fileLink = (f, label) => {
-    if (!f?.path) return null;
-    const href = fileLinks[f.path]?.view;
+  /*  CR attachments — the files uploaded WITH this CR, kept on the CR (the
+      project's own Attachments panel below still holds the originals).
+      The API resolves each to a Drive link; without one the name shows as
+      plain text.                                                         */
+  const crFiles = cr => [
+    { label: 'Updated Cost Breakdown Sheet', f: cr.files.quote_sheet },
+    { label: 'Updated Proposal',             f: cr.files.proposal },
+    { label: 'Other Files',                  f: cr.files.files },
+  ].filter(x => x.f?.path);
+
+  const fileChip = ({ label, f }) => {
+    const href = f.view || fileLinks[f.path]?.view;
     const name = f.name || String(f.path).split('/').pop();
-    return (
-      <div style={{ fontSize: 12, marginTop: 3 }}>
-        <span style={{ color: 'var(--text-muted)' }}>{label}: </span>
-        {href
-          ? <a href={href} target="_blank" rel="noreferrer" style={{ color: 'var(--brand, #0b6e4f)', fontWeight: 600 }}>{name}</a>
-          : <span style={{ fontWeight: 600 }}>{name}</span>}
-      </div>
+    const chip = { display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%',
+                   border: '1px solid var(--slate-200)', borderRadius: 8, padding: '5px 9px',
+                   fontSize: 11.5, background: 'var(--white)', textDecoration: 'none' };
+    const inner = (
+      <>
+        <span>📎</span>
+        <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{label}:</span>
+        <span style={{ fontWeight: 700, color: href ? 'var(--brand, #0b6e4f)' : 'var(--text-head)',
+                       overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+      </>
     );
+    return href
+      ? <a key={label} href={href} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} style={chip}>{inner}</a>
+      : <span key={label} style={chip}>{inner}</span>;
   };
 
   return (
@@ -712,6 +727,14 @@ function ChangeRequests({ projectId, projectName, fileLinks = {}, onRaise }) {
                   <span style={{ color: 'var(--text-muted)', fontSize: 14 }}>{expanded ? '▾' : '›'}</span>
                 </div>
 
+                {crFiles(cr).length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8, paddingLeft: 4 }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase',
+                                   letterSpacing: '.04em', alignSelf: 'center', marginRight: 2 }}>CR attachments</span>
+                    {crFiles(cr).map(fileChip)}
+                  </div>
+                )}
+
                 {expanded && (
                   <div style={{ marginTop: 10, paddingLeft: 4 }}>
                     {cr.changes.length > 0 && (
@@ -734,9 +757,6 @@ function ChangeRequests({ projectId, projectName, fileLinks = {}, onRaise }) {
                         </tbody>
                       </table>
                     )}
-                    {fileLink(cr.files.proposal, 'Proposal')}
-                    {fileLink(cr.files.quote_sheet, 'Cost Breakdown Sheet')}
-                    {cr.changes.some(c => c.label === 'Other Files') && fileLink(cr.files.files, 'Other Files')}
                     {cr.email_sent_at && (
                       <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6 }}>
                         Emailed {fmtWhen(cr.email_sent_at)}{cr.email_sent_by ? ` by ${cr.email_sent_by}` : ''}

@@ -734,20 +734,25 @@ router.post('/:projectId/send-cr', async (req, res, next) => {
     const { project, client } = await load(req.params.projectId);
     const cr = await loadCr(project.Project_ID, req.body?.cr_id);
 
-    /*  Attach what this CR introduced — the revised proposal and cost sheet,
-        plus Other Files if they changed — exactly as the update email does. */
-    const newPaths = changedFilePaths(cr.changes, project);
+    /*  Attach the CR's OWN files — the revised proposal and cost sheet, plus
+        Other Files when the CR has them. They live on the CR row, not the
+        project (which keeps its original attachments), so they are read
+        from there, keyed by the same labels as the change rows.          */
+    const crFiles = [
+      { label: 'Proposal',             f: cr.files.proposal },
+      { label: 'Cost Breakdown Sheet', f: cr.files.quote_sheet },
+      { label: 'Other Files',          f: cr.files.files },
+    ].filter(x => x.f && x.f.path && !/^https?:/i.test(x.f.path));
+
+    const newPaths = crFiles.map(x => x.f.path);
     const newFiles = newPaths.length
       ? await withTimeout(db.resolveFiles(newPaths), ATTACHMENT_TIMEOUT_MS, {}, 'CR attachment lookup')
       : {};
 
     const links = {}, nameByPath = {};
-    for (const [label, col] of Object.entries(FILE_LABEL_TO_COL)) {
-      const path = String(project[col] || '').split(',')[0].trim();
-      if (!path) continue;
-      const friendly = String(project[`${col}_Name`] || '').trim();
-      if (friendly) nameByPath[path] = friendly;
-      const info = newFiles[path];
+    for (const { label, f } of crFiles) {
+      if (f.name) nameByPath[f.path] = f.name;
+      const info = newFiles[f.path];
       if (info && info.view) links[label] = { view: info.view };
     }
     const attachments = attachmentsFrom(newFiles, nameByPath);

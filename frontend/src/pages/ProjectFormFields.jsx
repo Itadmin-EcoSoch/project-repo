@@ -12,7 +12,7 @@
 --------------------------------------------------------------------------- */
 
 import { useState, useEffect, useRef } from 'react';
-import { PROJECT_SECTIONS, ALL_FIELDS, isVisible, isRequired, mergeOptions, toDateInput, isNewProject } from '../lib/projectFields';
+import { PROJECT_SECTIONS, ALL_FIELDS, isVisible, isRequired, mergeOptions, toDateInput, isNewProject, fileNameKey } from '../lib/projectFields';
 import { Card, Field, SInput, SSelect, STextarea, C, SelectOrType, indianComma, DateField } from './formKit';
 import { maxLengthFor, TEXTAREA_MAX } from '../lib/fieldLimits';
 import FileField from './FileField';
@@ -339,6 +339,11 @@ function renderField(f, form, set, errors, projectId, statusOptions, isAdmin, dr
                         column={f.uploadColumn || f.sheet || f.name}
                         projectId={projectId} hasError={bad}
                         maxSizeMB={f.maxSizeMB}
+                        /*  captureName (Change Request uploads only, via
+                            overrides): keep the real filename in form state
+                            so the CR shows "proposal-v2.pdf", not the
+                            Drive-safe stored name.                       */
+                        onNameChange={f.captureName ? (n => set(fileNameKey(f), n)) : undefined}
                         />;
                         
 
@@ -412,7 +417,12 @@ const widthOf = f => f.width || (f.type === 'textarea' || f.type === 'readonly' 
 
 export default function ProjectFormFields({ form, set, errors = {}, only = null, projectId = null,
                                             statusOptions = null, isAdmin = false,
-                                            dropdownOptions = {}, onFieldBlur = null }) {
+                                            dropdownOptions = {}, onFieldBlur = null,
+                                            overrides = {} }) {
+  /*  overrides — { fieldName: { label, required } } swapped onto the spec for
+      this render only. The Change Request form uses it to relabel the file
+      boxes ("Updated Cost Breakdown Sheet") and make Other Files optional
+      without touching the shared field list.                              */
 
   /*  forceValue — a field whose answer is dictated by other fields.
 
@@ -450,11 +460,15 @@ export default function ProjectFormFields({ form, set, errors = {}, only = null,
       {sections.map((section, si) => {
         /*  A section whose every field is conditional and currently hidden is
             not worth a heading — it would read as an empty card.            */
-        const visible = section.fields.filter(f => isVisible(f, form));
+        const visible = section.fields.filter(f => isVisible(f, form))
+          .map(f => overrides[f.name] ? { ...f, ...overrides[f.name] } : f);
         if (!visible.length) return null;
 
         return (
-          <Card key={section.id}
+          /*  id lets a page jump straight to a section, e.g. the Change
+              Request form's "Go to file upload section" link.            */
+          <div key={section.id} id={`pf-section-${section.id}`} style={{ scrollMarginTop: 80 }}>
+          <Card
                 color={SECTION_PALETTE[si % SECTION_PALETTE.length].color}
                 tint={SECTION_PALETTE[si % SECTION_PALETTE.length].tint}
                 title={typeof section.title === 'function' ? section.title(form) : section.title}
@@ -507,6 +521,7 @@ export default function ProjectFormFields({ form, set, errors = {}, only = null,
             ))}
             </div>
           </Card>
+          </div>
         );
       })}
     </>
