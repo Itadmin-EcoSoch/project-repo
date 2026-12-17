@@ -1073,10 +1073,12 @@ export const PROJECT_SECTIONS = [
         sheet: 'Quote_Sheet', required: true, width: 'third' },
       { name: 'proposalFile', label: 'Attach Proposal:', type: 'file',
         sheet: 'Proposal', required: true, width: 'third' },
-      /*  maxSizeMB is enforced inside FileField itself — an oversized file is
-          rejected before it is ever uploaded, not after.                  */
+      /*  Size limits are enforced inside FileField itself — an oversized
+          file is rejected before it is ever uploaded, not after. Every file
+          field gets FileField's HOST_MAX_MB (3 MB) unless it sets a tighter
+          maxSizeMB; 5 MB here was never reachable on Vercel.              */
       { name: 'siteFiles', label: 'Other Files', type: 'file',
-        sheet: 'Files', required: true, width: 'third', maxSizeMB: 5 },
+        sheet: 'Files', required: true, width: 'third' },
       { name: 'expInstDate', label: 'Expected Installation Date', type: 'date',
         sheet: 'Exp_Inst_Date', required: true },
       { name: 'expCommsnDate', label: 'Expected Commissioning Date', type: 'date',

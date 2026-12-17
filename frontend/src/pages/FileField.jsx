@@ -39,6 +39,21 @@ function checkUpload() {
 /** Flipped only when an upload actually comes back "not configured". */
 let uploadDisabled = false;
 
+/*  ── THE REAL UPLOAD LIMIT: 3 MB ────────────────────────────────────────
+    The API runs as a Vercel Function, and Vercel refuses any request body
+    over 4.5 MB before our code ever sees it. The file travels as base64
+    inside JSON, which is a third bigger than the file, so a 3.4 MB file is
+    already a 4.5 MB request.
+
+    Worse, Vercel's refusal carries no CORS headers, so the browser cannot
+    read it and axios reports only "Network Error" — which is what users saw
+    on the Proposal field (proposals are the big PDFs) while the box said
+    "up to 20 MB".
+
+    3 MB (= 4 MB of base64) leaves headroom under 4.5 MB. Raise this only if
+    the API moves off Vercel Functions, or uploads are sent in chunks.    */
+export const HOST_MAX_MB = 3;
+
 const readAsBase64 = file => new Promise((resolve, reject) => {
   const r = new FileReader();
   r.onload  = () => resolve(String(r.result).split(',').pop());
@@ -60,10 +75,9 @@ export default function FileField({ value, onChange, column, projectId, hasError
   const [error,   setError]   = useState(null);
   const [display, setDisplay] = useState('');
 
-  /*  Default stays 20 MB, matching what the field has always said. A field
-      that passes maxSizeMB (Other Files -> 2) gets a tighter cap without
-      touching every other FileField on the form.                          */
-  const limitMB    = Number(maxSizeMB) > 0 ? Number(maxSizeMB) : 20;
+  /*  A field may ask for a tighter cap with maxSizeMB (AMC Visit -> 2), but
+      never a looser one than HOST_MAX_MB — see the note on it above.      */
+  const limitMB    = Math.min(Number(maxSizeMB) > 0 ? Number(maxSizeMB) : HOST_MAX_MB, HOST_MAX_MB);
   const limitBytes = limitMB * 1024 * 1024;
 
   useEffect(() => { checkUpload().then(ok => setReady(ok && !uploadDisabled)); }, []);
@@ -75,7 +89,8 @@ export default function FileField({ value, onChange, column, projectId, hasError
     /*  Rejected before it ever reaches the network — no point spending an
         upload round-trip on a file we already know is too big.            */
     if (file.size > limitBytes) {
-      setError(`That file is ${prettySize(file.size)}. Maximum allowed here is ${limitMB} MB.`);
+      setError(`That file is ${prettySize(file.size)}. Maximum allowed here is ${limitMB} MB — ` +
+               'please compress it first (for a PDF, e.g. ilovepdf.com → Compress PDF).');
       if (ref.current) ref.current.value = '';
       return;
     }
@@ -141,6 +156,13 @@ export default function FileField({ value, onChange, column, projectId, hasError
         uploadDisabled = true;
         setReady(false);
         setError(null);
+      } else if (/network error/i.test(e.message || '')) {
+        /*  No response the browser could read: the connection dropped, or
+            Vercel cut the request off (body too large, or past the API's
+            60-second limit on a slow connection). Say what to try rather
+            than echoing "Network Error".                                  */
+        setError('The upload did not go through. Check your internet connection and try ' +
+                 `again. If it keeps failing, compress the file (it must be under ${limitMB} MB).`);
       } else {
         setError(/timeout/i.test(e.message || '')
           ? 'The upload ran out of time. Large files over a slow connection can ' +
