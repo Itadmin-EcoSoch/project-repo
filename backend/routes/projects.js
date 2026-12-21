@@ -615,6 +615,7 @@ router.patch('/:id', async (req, res, next) => {
       module_brand:'Module Brand', module_wattage:'Module Wattage (Wp)', module_no:'No.of Modules',
       scheme:'Business Model', project_type:'Type of Project', building_type:'Building Type',
       sector:'Project Sector', system_type:'System Type', system_category:'System Category',
+      system_category_details:'System Category details (battery / others)',
       roof_type:'Type of Roof', roof_material:'Roof Material',
       amc_provided:'Is there a separate AMC provided?', amc_type:'Type of AMC Contract',
       obstacles:'Are there any obstacles to be removed before installation?',

@@ -285,7 +285,8 @@ function renderField(f, form, set, errors, projectId, statusOptions, isAdmin, dr
           maxLengthFor in lib/fieldLimits.js.                              */
       return <STextarea value={v} onChange={e => on(e.target.value)}
                         maxLength={maxLengthFor(f)}
-                        placeholder={f.placeholder || ''} hasError={bad} />;
+                        placeholder={(typeof f.placeholder === 'function' ? f.placeholder(form) : f.placeholder) || ''}
+                        hasError={bad} />;
 
     case 'number':
       return <SInput type="number" step={f.step} min={0} max={f.max} value={v}

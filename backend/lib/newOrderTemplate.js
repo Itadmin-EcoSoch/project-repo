@@ -177,6 +177,7 @@ const PROJECT_ROWS = [
   { col: 'Project_Sector',          label: 'Project Sector' },
   { col: 'System_Type',             label: 'System Type' },
   { col: 'System_Category',         label: 'System Category' },
+  { col: 'System_Category_Details', label: 'System Category details (battery / others)' },
   { col: 'Quote_Sheet',             label: 'Cost Breakdown Sheet', type: 'file' },
   { col: 'Proposal',                label: 'Proposal',             type: 'file' },
   { col: 'Files',                   label: 'Other Files',          type: 'file' },

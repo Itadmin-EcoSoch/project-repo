@@ -22,7 +22,7 @@ import ProjectUpdateEmailModal from '../components/NewOrderEmailModal';
 import ProjectFormFields from './ProjectFormFields';
 import {
   emptyProjectForm, validateProject, toProjectPayload, ALL_FIELDS, isVisible,
-  toDateInput, toYesNo, amcSetupPayload, fileNameKey,
+  toDateInput, toYesNo, amcSetupPayload, fileNameKey, legacyValue,
 } from '../lib/projectFields';
 
 /*  The Change Request's own uploads. They start EMPTY (the project's current
@@ -107,7 +107,8 @@ export default function EditProject({ mode = 'edit' }) {
           Module_Wattage: p.module_wattage, Module_No: p.module_no,
           Roof_Material: p.roof_material, Roof_Type: p.roof_type,
           Project_Sector: p.sector, System_Type: p.system_type,
-          System_Category: p.system_category, Order_Value: p.order_value,
+          System_Category: p.system_category, System_Category_Details: p.system_category_details,
+          Order_Value: p.order_value,
           Margin: p.ecosoch_margin_pct, Proposal_Model: p.proposal_model,
           Client_Committment: p.commitment, Wind_Speed: p.wind_speed, Obstacle_Removal: p.obstacles,
           Inverter_Location: p.inverter_location, IQ_Gateway_Location: p.iq_gateway_location,
@@ -121,7 +122,7 @@ export default function EditProject({ mode = 'edit' }) {
 
                 const loaded = {};
         for (const f of ALL_FIELDS) {
-          const v = row[f.sheet];
+          const v = legacyValue(f, row[f.sheet]);    // renamed options -> new name
 
           /*  Date columns need converting, not just copying. cell_() in Code.gs
               returns every Date cell as ISO WITH TIME — '2026-08-31T00:00:00'

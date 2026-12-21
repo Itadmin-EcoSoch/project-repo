@@ -59,6 +59,7 @@ const projects = {
   sector            : 'Project_Sector',
   system_type       : 'System_Type',
   system_category   : 'System_Category',
+  system_category_details: 'System_Category_Details',
   order_value       : 'Order_Value',
   ecosoch_margin_pct: 'Margin',
   proposal_model    : 'Proposal_Model',

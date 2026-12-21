@@ -58,7 +58,7 @@ router.post('/', async (req, res, next) => {
       project_type   : projectData.project_type    || 'EPC',
       sector         : projectData.sector          || 'Residential',
       system_type    : projectData.system_type     || 'Rooftop Solar',
-      system_category: projectData.system_category || 'Grid-Tied',
+      system_category: projectData.system_category || 'On Grid',
       proposal_model : projectData.proposal_model  || 'Standard',
       amc_type       : projectData.amc_type        || 'None',
       obstacles      : projectData.obstacles       || 'NO',

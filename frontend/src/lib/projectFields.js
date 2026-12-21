@@ -211,7 +211,25 @@ export const STRUCTURE_TYPES = [
 ];
 export const SECTORS        = ['Residential', 'Commercial', 'Industrial', 'Institutional', 'Government', 'Agricultural'];
 export const SYSTEM_TYPES   = ['Rooftop Solar', 'Solar DC Pump', 'Solar AC Pump', 'EV Charging'];
-export const SYSTEM_CATEGORIES = ['Grid-Tied', 'Off Grid', 'Hybrid', 'Grid-Supported'];
+/*  "Grid-Tied" is now "On Grid" and "Grid-Supported" is now "Others".
+    Rows saved under the old names are shown (and re-saved) under the new
+    ones — see `legacy` on the systemCategory field and legacyValue below;
+    backend/db/ecosoch_system_category.sql renames them in the database.  */
+export const SYSTEM_CATEGORIES = ['On Grid', 'Off Grid', 'Hybrid', 'Others'];
+
+/*  A field may carry legacy: { 'old value (lower case)': 'new value' } for
+    options that were renamed. Applied wherever a saved row is loaded.   */
+export const legacyValue = (f, v) => {
+  if (!f?.legacy || v === undefined || v === null) return v;
+  const hit = f.legacy[String(v).trim().toLowerCase()];
+  return hit === undefined ? v : hit;
+};
+
+/*  System Category details: one text box, asked for two reasons.
+      Hybrid -> the battery: brand, capacity, quantity…
+      Others -> what the system actually is.                             */
+const sysCatIs = (f, v) => String(f?.systemCategory ?? '').trim().toLowerCase() === v;
+const needsSysCatDetails = f => sysCatIs(f, 'hybrid') || sysCatIs(f, 'others');
 /*  "None" removed on purpose. Reaching this field already means "Is there a
     separate AMC provided?" was answered Yes, or the project type is AMC — in
     both cases an AMC exists, so "None" was a contradiction the form allowed
@@ -914,7 +932,19 @@ export const PROJECT_SECTIONS = [
         options: SYSTEM_TYPES, required: true, optionsKey: 'System_Type' },
 
       { name: 'systemCategory', label: 'System Category', type: 'select', sheet: 'System_Category',
-        options: SYSTEM_CATEGORIES, required: true, optionsKey: 'System_Category' },
+        options: SYSTEM_CATEGORIES, required: true, optionsKey: 'System_Category',
+        legacy: { 'grid-tied': 'On Grid', 'grid tied': 'On Grid',
+                  'grid-supported': 'Others', 'grid supported': 'Others' } },
+
+      { name: 'systemCategoryDetails', type: 'textarea', sheet: 'System_Category_Details',
+        label: f => sysCatIs(f, 'hybrid')
+          ? 'Battery details (brand, capacity, quantity, etc.)'
+          : 'Other system category details',
+        placeholder: f => sysCatIs(f, 'hybrid')
+          ? 'e.g. Brand: Luminous · Capacity: 5 kWh each · Quantity: 2 · Type: Lithium-ion · Warranty: 5 years'
+          : 'Describe the system category, e.g. what it is and how it connects to the grid',
+        required: needsSysCatDetails, showIf: needsSysCatDetails,
+        whenHidden: 'NA' },
     ],
   },
 
@@ -1422,7 +1452,7 @@ export function fromProjectRow(row = {}) {
   const out = emptyProjectForm();
   for (const f of ALL_FIELDS) {
     if (f.transient) continue;
-    const v = row[f.sheet];
+    const v = legacyValue(f, row[f.sheet]);
     if (v !== undefined && v !== null && v !== '') out[f.name] = v;
 
     /*  Older rows saved before this existed simply have no _Name column yet
