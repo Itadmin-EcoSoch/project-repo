@@ -936,7 +936,10 @@ export const PROJECT_SECTIONS = [
         legacy: { 'grid-tied': 'On Grid', 'grid tied': 'On Grid',
                   'grid-supported': 'Others', 'grid supported': 'Others' } },
 
+      /*  width 'half' (textareas are full-width by default) so the box sits
+          right beside System Category, the answer it depends on.        */
       { name: 'systemCategoryDetails', type: 'textarea', sheet: 'System_Category_Details',
+        width: 'half',
         label: f => sysCatIs(f, 'hybrid')
           ? 'Battery details (brand, capacity, quantity, etc.)'
           : 'Other system category details',
