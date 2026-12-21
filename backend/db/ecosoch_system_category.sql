@@ -2,7 +2,7 @@
 -- EcoSoch Project Repository — System Category options + details box
 -- ===========================================================================
 -- 1. New column for the text box shown under System Category:
---      Hybrid -> battery brand, capacity, quantity, …
+--      Hybrid / Off Grid -> battery brand, capacity, quantity, …
 --      Others -> what the system is
 --    Free text; 'NA' when neither applies.
 -- 2. Option renames:  Grid-Tied -> On Grid,  Grid-Supported -> Others

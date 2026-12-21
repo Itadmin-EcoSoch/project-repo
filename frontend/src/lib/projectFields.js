@@ -226,10 +226,12 @@ export const legacyValue = (f, v) => {
 };
 
 /*  System Category details: one text box, asked for two reasons.
-      Hybrid -> the battery: brand, capacity, quantity…
-      Others -> what the system actually is.                             */
-const sysCatIs = (f, v) => String(f?.systemCategory ?? '').trim().toLowerCase() === v;
-const needsSysCatDetails = f => sysCatIs(f, 'hybrid') || sysCatIs(f, 'others');
+      Hybrid / Off Grid -> the battery: brand, capacity, quantity…
+      Others            -> what the system actually is.                  */
+const sysCatIs = (f, v) =>
+  String(f?.systemCategory ?? '').trim().toLowerCase().replace(/[\s-]+/g, ' ') === v;
+const hasBattery = f => sysCatIs(f, 'hybrid') || sysCatIs(f, 'off grid');
+const needsSysCatDetails = f => hasBattery(f) || sysCatIs(f, 'others');
 /*  "None" removed on purpose. Reaching this field already means "Is there a
     separate AMC provided?" was answered Yes, or the project type is AMC — in
     both cases an AMC exists, so "None" was a contradiction the form allowed
@@ -940,10 +942,10 @@ export const PROJECT_SECTIONS = [
           right beside System Category, the answer it depends on.        */
       { name: 'systemCategoryDetails', type: 'textarea', sheet: 'System_Category_Details',
         width: 'half',
-        label: f => sysCatIs(f, 'hybrid')
+        label: f => hasBattery(f)
           ? 'Battery details (brand, capacity, quantity, etc.)'
           : 'Other system category details',
-        placeholder: f => sysCatIs(f, 'hybrid')
+        placeholder: f => hasBattery(f)
           ? 'e.g. Brand: Luminous · Capacity: 5 kWh each · Quantity: 2 · Type: Lithium-ion · Warranty: 5 years'
           : 'Describe the system category, e.g. what it is and how it connects to the grid',
         required: needsSysCatDetails, showIf: needsSysCatDetails,
