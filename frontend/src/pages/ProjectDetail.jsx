@@ -236,6 +236,7 @@ export default function ProjectDetail() {
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   const [emailOpen, setEmailOpen] = useState(false);
+  const [crAsk,     setCrAsk]     = useState(false);   // "really raise a CR?" popup
   const location = useLocation();
 
   /*  ── FILE PATH -> DRIVE LINK ───────────────────────────────────────────
@@ -494,7 +495,7 @@ export default function ProjectDetail() {
             <HeroAction icon="✏️" label="Edit Project"
                         onClick={()=>navigate(`/projects/${id}/edit`, { state:{ from: backTo } })} />
             <HeroAction icon="📝" label="Raise Change Request"
-                        onClick={()=>navigate(`/projects/${id}/change-request`, { state:{ from: backTo } })} />
+                        onClick={()=>setCrAsk(true)} />
             <HeroAction icon="🗂️" label="View Change Requests"
                         onClick={()=>scrollToSection('change-requests-section')} />
             <HeroAction icon="📅" label="View AMC Contracts"
@@ -618,7 +619,7 @@ export default function ProjectDetail() {
       </div>
 
       <ChangeRequests projectId={id} projectName={proj.name} fileLinks={fileLinks}
-                      onRaise={() => navigate(`/projects/${id}/change-request`, { state:{ from: backTo } })} />
+                      onRaise={() => setCrAsk(true)} />
 
       <div id="attachments-section" style={{ scrollMarginTop: 90 }}>
         <Attachments projectId={id} />
@@ -631,6 +632,74 @@ export default function ProjectDetail() {
         onClose={() => setEmailOpen(false)} />
 
       <ScrollJump />
+
+      {crAsk && (
+        <ConfirmChangeRequest
+          onNo={() => setCrAsk(false)}
+          onYes={() => { setCrAsk(false); navigate(`/projects/${id}/change-request`, { state:{ from: backTo } }); }} />
+      )}
+    </div>
+  );
+}
+
+/* ── "do you really want to raise a CR?" ─────────────────────────────────
+   A Change Request sets off real work downstream (TSVR / SLD / BOM, a new
+   DISCOM application, new material), so both Raise Change Request buttons
+   ask first and point corrections to Edit Project instead.             */
+function ConfirmChangeRequest({ onYes, onNo }) {
+  useEffect(() => {
+    const k = e => { if (e.key === 'Escape') onNo(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onNo]);
+
+  const btn = { flex: 1, height: 44, borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: 'pointer' };
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Raise a Change Request?"
+         onClick={e => { if (e.target === e.currentTarget) onNo(); }}
+         style={{ position: 'fixed', inset: 0, zIndex: 9000, background: 'rgba(15,23,42,.6)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div style={{ background: 'var(--white, #fff)', borderRadius: 16, width: 'min(560px, 100%)',
+                    maxHeight: '90vh', overflow: 'auto', boxShadow: '0 24px 70px rgba(0,0,0,.35)' }}>
+        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--slate-200, #e2e8f0)',
+                      display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ width: 34, height: 34, borderRadius: 10, background: '#ffedd5', color: '#9a3412',
+                         display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17 }}>⚠️</span>
+          <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-head)' }}>Raise a Change Request?</div>
+        </div>
+
+        <div style={{ padding: '16px 20px', fontSize: 13.5, lineHeight: 1.6, color: 'var(--text-body, #334155)' }}>
+          <p style={{ margin: '0 0 10px' }}>
+            Please raise a Change Request only if there is a change in quantity of the bigger items like
+            {' '}<b>Panels, Inverter, Batteries, etc.</b> Triggering a Change Request would result in some or
+            all of the following steps:
+          </p>
+          <ul style={{ margin: '0 0 12px', paddingLeft: 22, listStyle: 'disc' }}>
+            <li>Update of TSVR, SLD, BOM</li>
+            <li>Reapplication of DISCOM application</li>
+            <li>Supply of new materials and installation</li>
+          </ul>
+          <p style={{ margin: '0 0 12px', padding: '10px 12px', background: '#f1f5f9', borderRadius: 10 }}>
+            If you want to only update certain fields for corrections, use the <b>Edit Project</b> button
+            and trigger the <b>New Order Email</b> to inform the entire organisation.
+          </p>
+          <p style={{ margin: 0, fontWeight: 700, color: 'var(--text-head)' }}>
+            Do you really want to raise the Change Request?
+          </p>
+        </div>
+
+        <div style={{ padding: '12px 20px 18px', display: 'flex', gap: 10 }}>
+          <button type="button" onClick={onNo} autoFocus
+            style={{ ...btn, border: '1.5px solid var(--slate-200, #e2e8f0)', background: 'var(--white, #fff)',
+                     color: 'var(--text-head)' }}>
+            No
+          </button>
+          <button type="button" onClick={onYes}
+            style={{ ...btn, border: 'none', background: '#ea580c', color: '#fff' }}>
+            Yes, raise Change Request
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
