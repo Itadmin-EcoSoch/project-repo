@@ -15,7 +15,7 @@
     written the project.
 --------------------------------------------------------------------------- */
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
@@ -27,6 +27,7 @@ import ProjectFormFields from './ProjectFormFields';
 import {
   emptyProjectForm, validateProject, toProjectPayload, ALL_FIELDS, isVisible,
   amcSetupPayload, amcVisitCount,
+  SALES_LEADS, mergeOptions, salesLeadForUser, salesEmailFor, isSalesEmail,
 } from '../lib/projectFields';
 import { C, page, Card, Field, Footer } from './formKit';
 
@@ -63,7 +64,7 @@ export default function AddProject() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAdmin } = useAuth();
-  const { dropdownOptions } = useDropdownOptions();
+  const { dropdownOptions, loading: dropdownsLoading } = useDropdownOptions();
 
   /*  Reached two ways:
         /clients/:realId/add-project   — a real, already-saved client
@@ -87,6 +88,22 @@ export default function AddProject() {
   const [client,  setClient]  = useState(null);
   const [loading, setLoading] = useState(true);
   const [form,    setForm]    = useState(emptyProjectForm);
+
+  /*  SALES OWNERSHIP FROM THE LOGIN. A salesperson adding a project gets
+      Sales_Lead and Salesperson_Email filled in with their own name and
+      email (salesLeadForUser decides who counts). Run once, after the
+      admin-managed Sales_Lead list has loaded, and never over anything
+      already in the fields. Anyone else fills them in by hand, with "Add
+      sales person name" in the dropdown for someone not on the list.  */
+  const salesPrefilled = useRef(false);
+  useEffect(() => {
+    if (salesPrefilled.current || dropdownsLoading || !user) return;
+    salesPrefilled.current = true;
+    const lead = salesLeadForUser(user, mergeOptions(SALES_LEADS, dropdownOptions?.Sales_Lead));
+    if (!lead) return;
+    const email = isSalesEmail(user.email) ? String(user.email).trim().toLowerCase() : salesEmailFor(lead);
+    setForm(f => (f.salesLead || f.spEmail) ? f : { ...f, salesLead: lead, spEmail: email });
+  }, [dropdownsLoading, user, dropdownOptions]);
   const [errors,  setErrors]  = useState({});
   const [saving,  setSaving]  = useState(false);
 

@@ -202,7 +202,14 @@ function renderField(f, form, set, errors, projectId, statusOptions, isAdmin, dr
       : baseOpts;
   const err = errors[f.name];
   const bad = Boolean(err);
-  const on  = val => set(f.name, val);
+  /*  alsoSet — a field that fills in another as a side effect, e.g. Sales
+      Lead -> Salesperson_Email. Returns { otherField: value }.          */
+  const on  = val => {
+    set(f.name, val);
+    if (typeof f.alsoSet === 'function') {
+      for (const [k, x] of Object.entries(f.alsoSet(val, form) || {})) set(k, x);
+    }
+  };
 
   /*  A field can mark itself adminOnlyAllowNew so that "+ Add a value not on
       the list" is only offered to admins; everyone else gets the plain
@@ -279,6 +286,21 @@ function renderField(f, form, set, errors, projectId, statusOptions, isAdmin, dr
                                 .replace(/[:*]$/, '').replace(/_/g, ' ').toLowerCase()}`} />
         : <SSelect value={v} onChange={e => on(e.target.value)} options={opts}
                    placeholder="Select…" hasError={bad} />;
+
+    case 'emailLocal': {
+      /*  The local part is typed; the domain is fixed and shown as a suffix.
+          Anything typed after an "@" is dropped, so the domain cannot be
+          changed. An older address on another domain shows its local part
+          and is saved as @domain on the next change.                    */
+      const local = String(v).split('@')[0];
+      return <SInput value={local} hasError={bad} placeholder={f.placeholder || 'name'}
+                     suffix={`@${f.domain}`} style={{ paddingRight: 112 }}
+                     onChange={e => {
+                       const l = String(e.target.value).split('@')[0].replace(/\s+/g, '').toLowerCase();
+                       on(l ? `${l}@${f.domain}` : '');
+                     }}
+                     onBlur={() => onFieldBlur?.(f)} />;
+    }
 
         case 'textarea':
       /*  1000 by default. A field spec can override with maxLength — see

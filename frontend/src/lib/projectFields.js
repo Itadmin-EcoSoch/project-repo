@@ -167,6 +167,38 @@ export const REGIONS = [
   'Kerala', 'Andhra Pradesh', 'Maharashtra', 'Rest of India',
 ];
 
+/*  Salesperson email: always an @ecosoch.com address. Derived from a sales
+    lead's FIRST name, the convention the existing addresses follow
+    ("Govindaraju JS" -> govindaraju@ecosoch.com).                        */
+export const SALES_EMAIL_DOMAIN = 'ecosoch.com';
+export const salesEmailFor = name => {
+  const first = String(name ?? '').trim().split(/\s+/)[0] || '';
+  const local = first.toLowerCase().replace(/[^a-z0-9._-]/g, '');
+  return local ? `${local}@${SALES_EMAIL_DOMAIN}` : '';
+};
+export const isSalesEmail = v =>
+  new RegExp(`^[a-z0-9._%+-]+@${SALES_EMAIL_DOMAIN.replace('.', '\\.')}$`, 'i').test(String(v ?? '').trim());
+
+/*  Is the signed-in person a salesperson? Yes when their name or email
+    matches someone on the Sales_Lead list (full name, or first name — the
+    list holds "John", "Govindaraju JS"…), or their Users-tab department is
+    Sales. Returns the list entry to use as Sales_Lead, their own name when
+    only the department says so, or null.                                 */
+export function salesLeadForUser(user, salesLeads = []) {
+  if (!user) return null;
+  const norm  = s => String(s ?? '').trim().toLowerCase();
+  const name  = norm(user.name);
+  const first = name.split(/\s+/)[0] || '';
+  const local = norm(user.email).split('@')[0].split(/[._-]/)[0];
+  const hit = salesLeads.find(o => {
+    const opt = norm(o), optFirst = opt.split(/\s+/)[0];
+    return opt === name || (first && optFirst === first) || (local && optFirst === local);
+  });
+  if (hit) return hit;
+  if (/sales/i.test(String(user.department ?? '')) && user.name) return String(user.name).trim();
+  return null;
+}
+
 export const SALES_LEADS = [
   'John', 'Joseph', 'Harsha', 'Govindaraju JS', 'Gautam',
   'Mahantayya', 'Hariom', 'Gaur', 'SolarCare',
@@ -859,11 +891,21 @@ export const PROJECT_SECTIONS = [
     title: 'Sales Ownership',
     icon: '👤',
     fields: [
+      /*  A salesperson adding a project gets both fields filled in from
+          their login (AddProject.jsx, salesLeadForUser). Anyone else picks
+          from the list or chooses "Add sales person name" and types it; the
+          email then fills itself in as firstname@ecosoch.com (alsoSet).  */
       { name: 'salesLead', label: 'Sales_Lead', type: 'select', sheet: 'Sales_Lead',
-        options: SALES_LEADS, required: true, optionsKey: 'Sales_Lead' },
+        options: SALES_LEADS, required: true, optionsKey: 'Sales_Lead',
+        allowNew: true, keepCustom: true,
+        addLabel: '＋ Add sales person name',
+        typePlaceholder: "Type the sales person's name",
+        alsoSet: v => ({ spEmail: salesEmailFor(v) }) },
 
-      { name: 'spEmail', label: 'Salesperson_Email', type: 'text', sheet: 'Salesperson_Email',
-        required: true, inputType: 'email', placeholder: 'name@ecosoch.com' },
+      /*  Only the part before the @ is typed; @ecosoch.com is fixed, so no
+          other domain can be entered.                                   */
+      { name: 'spEmail', label: 'Salesperson_Email', type: 'emailLocal', sheet: 'Salesperson_Email',
+        required: true, domain: SALES_EMAIL_DOMAIN, placeholder: 'name' },
     ],
   },
 
@@ -1307,6 +1349,11 @@ export function validateProject(form) {
   if (form.expInstDate && form.expCommsnDate &&
       String(form.expInstDate) > String(form.expCommsnDate)) {
     errors.expInstDate = 'Expected Installation Date must be on or before Expected Commissioning Date';
+  }
+
+  /*  Salesperson email must be an @ecosoch.com address. */
+  if (String(form.spEmail ?? '').trim() && !isSalesEmail(form.spEmail)) {
+    errors.spEmail = `Salesperson email must be an @${SALES_EMAIL_DOMAIN} address`;
   }
 
   /*  Residential subsidy only covers systems up to 10 kWp, so
