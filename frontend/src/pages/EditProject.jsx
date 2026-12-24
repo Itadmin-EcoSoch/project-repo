@@ -276,6 +276,14 @@ export default function EditProject({ mode = 'edit' }) {
             merged[f.name] = f.default;
           }
         }
+        /*  Sales Ownership: "No" to "on behalf of another salesperson?"
+            means keep the saved Sales Lead / email.                    */
+        merged.salesLeadBase = merged.salesLead || '';
+        merged.spEmailBase   = merged.spEmail   || '';
+        merged.onBehalf      = 'No';
+        merged.otherLeadName = '';
+        merged.otherLeadEmail = '';
+
         setOriginal(merged);
         if (isCr) {
           /*  Empty upload boxes, so the salesperson cannot skip them by

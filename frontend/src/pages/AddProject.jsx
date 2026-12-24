@@ -27,7 +27,7 @@ import ProjectFormFields from './ProjectFormFields';
 import {
   emptyProjectForm, validateProject, toProjectPayload, ALL_FIELDS, isVisible,
   amcSetupPayload, amcVisitCount,
-  SALES_LEADS, mergeOptions, salesLeadForUser, salesEmailFor, isSalesEmail,
+  nameFromEmail,
 } from '../lib/projectFields';
 import { C, page, Card, Field, Footer } from './formKit';
 
@@ -64,7 +64,7 @@ export default function AddProject() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAdmin } = useAuth();
-  const { dropdownOptions, loading: dropdownsLoading } = useDropdownOptions();
+  const { dropdownOptions } = useDropdownOptions();
 
   /*  Reached two ways:
         /clients/:realId/add-project   — a real, already-saved client
@@ -89,21 +89,22 @@ export default function AddProject() {
   const [loading, setLoading] = useState(true);
   const [form,    setForm]    = useState(emptyProjectForm);
 
-  /*  SALES OWNERSHIP FROM THE LOGIN. A salesperson adding a project gets
-      Sales_Lead and Salesperson_Email filled in with their own name and
-      email (salesLeadForUser decides who counts). Run once, after the
-      admin-managed Sales_Lead list has loaded, and never over anything
-      already in the fields. Anyone else fills them in by hand, with "Add
-      sales person name" in the dropdown for someone not on the list.  */
+  /*  SALES OWNERSHIP FROM THE LOGIN. Sales_Lead / Salesperson_Email are
+      read-only and come from whoever is logged in: venkat@ecosoch.com ->
+      "Venkat" / "venkat@ecosoch.com". salesLeadBase / spEmailBase keep
+      that pair so answering No to "on behalf of another salesperson?"
+      can put it back.                                                   */
   const salesPrefilled = useRef(false);
   useEffect(() => {
-    if (salesPrefilled.current || dropdownsLoading || !user) return;
+    if (salesPrefilled.current || !user?.email) return;
     salesPrefilled.current = true;
-    const lead = salesLeadForUser(user, mergeOptions(SALES_LEADS, dropdownOptions?.Sales_Lead));
-    if (!lead) return;
-    const email = isSalesEmail(user.email) ? String(user.email).trim().toLowerCase() : salesEmailFor(lead);
-    setForm(f => (f.salesLead || f.spEmail) ? f : { ...f, salesLead: lead, spEmail: email });
-  }, [dropdownsLoading, user, dropdownOptions]);
+    const email = String(user.email).trim().toLowerCase();
+    const name  = nameFromEmail(email);
+    setForm(f => ({
+      ...f, salesLeadBase: name, spEmailBase: email,
+      ...(/^y/i.test(String(f.onBehalf ?? '')) ? {} : { salesLead: name, spEmail: email }),
+    }));
+  }, [user]);
   const [errors,  setErrors]  = useState({});
   const [saving,  setSaving]  = useState(false);
 

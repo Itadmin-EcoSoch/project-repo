@@ -179,25 +179,11 @@ export const salesEmailFor = name => {
 export const isSalesEmail = v =>
   new RegExp(`^[a-z0-9._%+-]+@${SALES_EMAIL_DOMAIN.replace('.', '\\.')}$`, 'i').test(String(v ?? '').trim());
 
-/*  Is the signed-in person a salesperson? Yes when their name or email
-    matches someone on the Sales_Lead list (full name, or first name — the
-    list holds "John", "Govindaraju JS"…), or their Users-tab department is
-    Sales. Returns the list entry to use as Sales_Lead, their own name when
-    only the department says so, or null.                                 */
-export function salesLeadForUser(user, salesLeads = []) {
-  if (!user) return null;
-  const norm  = s => String(s ?? '').trim().toLowerCase();
-  const name  = norm(user.name);
-  const first = name.split(/\s+/)[0] || '';
-  const local = norm(user.email).split('@')[0].split(/[._-]/)[0];
-  const hit = salesLeads.find(o => {
-    const opt = norm(o), optFirst = opt.split(/\s+/)[0];
-    return opt === name || (first && optFirst === first) || (local && optFirst === local);
-  });
-  if (hit) return hit;
-  if (/sales/i.test(String(user.department ?? '')) && user.name) return String(user.name).trim();
-  return null;
-}
+/*  "venkat@ecosoch.com" -> "Venkat", "john.mathew@…" -> "John Mathew".
+    Sales_Lead is taken from the login email, not chosen from a list.  */
+export const nameFromEmail = email =>
+  String(email ?? '').trim().split('@')[0].split(/[._-]+/).filter(Boolean)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
 
 export const SALES_LEADS = [
   'John', 'Joseph', 'Harsha', 'Govindaraju JS', 'Gautam',
@@ -891,21 +877,45 @@ export const PROJECT_SECTIONS = [
     title: 'Sales Ownership',
     icon: '👤',
     fields: [
-      /*  A salesperson adding a project gets both fields filled in from
-          their login (AddProject.jsx, salesLeadForUser). Anyone else picks
-          from the list or chooses "Add sales person name" and types it; the
-          email then fills itself in as firstname@ecosoch.com (alsoSet).  */
-      { name: 'salesLead', label: 'Sales_Lead', type: 'select', sheet: 'Sales_Lead',
-        options: SALES_LEADS, required: true, optionsKey: 'Sales_Lead',
-        allowNew: true, keepCustom: true,
-        addLabel: '＋ Add sales person name',
-        typePlaceholder: "Type the sales person's name",
-        alsoSet: v => ({ spEmail: salesEmailFor(v) }) },
+      /*  SALES OWNERSHIP
+          Sales_Lead and Salesperson_Email are READ-ONLY and come from the
+          person logged in (venkat@ecosoch.com -> "Venkat",
+          "venkat@ecosoch.com"; set by AddProject.jsx). Logging an order for
+          someone else is a Yes on onBehalf, which opens two inputs whose
+          values become Sales_Lead / Salesperson_Email instead. No puts the
+          login's details back.
 
-      /*  Only the part before the @ is typed; @ecosoch.com is fixed, so no
-          other domain can be entered.                                   */
+          salesLeadBase / spEmailBase hold what "No" means: the login on Add,
+          the saved values on Edit. All five helpers are transient: only
+          Sales_Lead and Salesperson_Email are saved.                     */
+      { name: 'salesLeadBase', label: '', type: 'text', transient: true, showIf: () => false },
+      { name: 'spEmailBase',   label: '', type: 'text', transient: true, showIf: () => false },
+
+      { name: 'salesLead', label: 'Sales_Lead', type: 'text', sheet: 'Sales_Lead',
+        required: true, readOnlyIf: () => true, readOnlyNote: 'Filled in from your login' },
+
       { name: 'spEmail', label: 'Salesperson_Email', type: 'emailLocal', sheet: 'Salesperson_Email',
-        required: true, domain: SALES_EMAIL_DOMAIN, placeholder: 'name' },
+        required: true, domain: SALES_EMAIL_DOMAIN,
+        readOnlyIf: () => true, readOnlyNote: 'Filled in from your login' },
+
+      { name: 'onBehalf', label: 'Are you logging this order on behalf of another salesperson?',
+        type: 'yesno', transient: true, default: 'No', required: true, width: 'full',
+        alsoSet: (v, f) => isYes(v)
+          ? { salesLead: String(f.otherLeadName ?? '').trim(), spEmail: f.otherLeadEmail || '' }
+          : { salesLead: f.salesLeadBase || '', spEmail: f.spEmailBase || '' } },
+
+      { name: 'otherLeadName', label: 'Enter Sales Lead Name', type: 'text', transient: true,
+        placeholder: 'e.g. Venkat',
+        required: f => isYes(f.onBehalf), showIf: f => isYes(f.onBehalf),
+        alsoSet: v => {
+          const email = salesEmailFor(v);
+          return { salesLead: String(v ?? '').trim(), otherLeadEmail: email, spEmail: email };
+        } },
+
+      { name: 'otherLeadEmail', label: 'Enter Sales Lead email id', type: 'emailLocal', transient: true,
+        domain: SALES_EMAIL_DOMAIN, placeholder: 'name',
+        required: f => isYes(f.onBehalf), showIf: f => isYes(f.onBehalf),
+        alsoSet: v => ({ spEmail: v }) },
     ],
   },
 
@@ -1351,9 +1361,11 @@ export function validateProject(form) {
     errors.expInstDate = 'Expected Installation Date must be on or before Expected Commissioning Date';
   }
 
-  /*  Salesperson email must be an @ecosoch.com address. */
+  /*  Salesperson email must be an @ecosoch.com address. On a "behalf of"
+      order the message belongs on the box being typed into.            */
   if (String(form.spEmail ?? '').trim() && !isSalesEmail(form.spEmail)) {
-    errors.spEmail = `Salesperson email must be an @${SALES_EMAIL_DOMAIN} address`;
+    errors[isYes(form.onBehalf) ? 'otherLeadEmail' : 'spEmail'] =
+      `Salesperson email must be an @${SALES_EMAIL_DOMAIN} address`;
   }
 
   /*  Residential subsidy only covers systems up to 10 kWp, so
