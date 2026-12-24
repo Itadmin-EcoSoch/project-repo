@@ -181,6 +181,10 @@ router.post('/google', async (req, res) => {
       role,
       department : u.department || 'All',
       picture    : g.picture,
+      /*  The Google profile name, as Google has it today. `name` above may
+          be an edited Users-tab name; the project form's Sales_Lead uses
+          this one.                                                   */
+      google_name: g.name || '',
       permissions: perm.describe(role),
     };
 
@@ -199,7 +203,7 @@ router.get('/me', async (req, res) => {
     return res.status(401).json({ success: false, error: 'Not signed in', code: 'AUTH_REQUIRED' });
   }
 
-  const { email, name, department, picture, exp } = req.user;
+  const { email, name, department, picture, google_name, exp } = req.user;
   let role = req.user.role;
 
   try {
@@ -217,7 +221,7 @@ router.get('/me', async (req, res) => {
 
   res.json({
     success: true,
-    user: { email, name, role, department, picture, permissions: perm.describe(role) },
+    user: { email, name, role, department, picture, google_name: google_name || '', permissions: perm.describe(role) },
     expires_at: exp ? new Date(exp * 1000).toISOString() : null,
   });
 });

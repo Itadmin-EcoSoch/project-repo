@@ -14,7 +14,7 @@
     form — via useDropdownOptions.jsx. Nothing else needs to change, and
     nobody needs to touch this screen's code to keep the lists current.
 
-    The built-in values that ship in code (PROJECT_TYPES, SALES_LEADS, …) are
+    The built-in values that ship in code (PROJECT_TYPES, REGIONS, …) are
     shown for reference but cannot be removed here — they are not sheet rows.
     They are the safe fallback the form keeps working from even if the sheet,
     or the Dropdown_Options tab specifically, is ever unreachable. Only what
@@ -28,7 +28,7 @@ import { useEffect, useState, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import { getDropdownOptions, addDropdownOption, deleteDropdownOption, reorderDropdownOptions } from '../lib/api';
 import {
-  PROJECT_TYPES, REGIONS, SALES_LEADS, INVERTER_BRANDS, INVERTER_TYPES,
+  PROJECT_TYPES, REGIONS, INVERTER_BRANDS, INVERTER_TYPES,
   MODULE_BRANDS, ROOF_MATERIALS, STRUCTURE_TYPES, MONITORING_FREQ,
   BILL_AVAILABLE, BUILDING_TYPES, BUSINESS_MODELS, PROPOSAL_MODELS,
   SECTORS, SYSTEM_TYPES, SYSTEM_CATEGORIES,
@@ -66,7 +66,6 @@ const LISTS = [
   { key: 'Project_Type',         label: 'Type of Project',      builtIn: PROJECT_TYPES },
   { key: 'Project_Region',       label: 'Project Region',       builtIn: REGIONS },
   { key: 'Client_Identity',      label: 'Client Identity',      builtIn: CLIENT_IDENTITIES },
-  { key: 'Sales_Lead',           label: 'Sales Lead',           builtIn: SALES_LEADS },
   { key: 'Bill_Available',       label: 'Electricity Bill Available', builtIn: BILL_AVAILABLE },
   { key: 'Building_Type',        label: 'Building Type',        builtIn: BUILDING_TYPES },
   { key: 'Business_Model',       label: 'Business Model',       builtIn: BUSINESS_MODELS },

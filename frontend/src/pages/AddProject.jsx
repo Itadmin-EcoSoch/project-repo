@@ -90,8 +90,8 @@ export default function AddProject() {
   const [form,    setForm]    = useState(emptyProjectForm);
 
   /*  SALES OWNERSHIP FROM THE LOGIN. Sales_Lead / Salesperson_Email are
-      read-only and come from whoever is logged in: venkat@ecosoch.com ->
-      "Venkat" / "venkat@ecosoch.com". salesLeadBase / spEmailBase keep
+      read-only and come from whoever is logged in: their Google profile
+      name and their email. salesLeadBase / spEmailBase keep
       that pair so answering No to "on behalf of another salesperson?"
       can put it back.                                                   */
   const salesPrefilled = useRef(false);
@@ -99,7 +99,9 @@ export default function AddProject() {
     if (salesPrefilled.current || !user?.email) return;
     salesPrefilled.current = true;
     const email = String(user.email).trim().toLowerCase();
-    const name  = nameFromEmail(email);
+    /*  The Google profile name; a session from before google_name was
+        added falls back to the account name, then to the email.       */
+    const name  = String(user.google_name || user.name || '').trim() || nameFromEmail(email);
     setForm(f => ({
       ...f, salesLeadBase: name, spEmailBase: email,
       ...(/^y/i.test(String(f.onBehalf ?? '')) ? {} : { salesLead: name, spEmail: email }),

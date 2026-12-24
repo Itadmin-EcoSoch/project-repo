@@ -879,8 +879,8 @@ export const PROJECT_SECTIONS = [
     fields: [
       /*  SALES OWNERSHIP
           Sales_Lead and Salesperson_Email are READ-ONLY and come from the
-          person logged in (venkat@ecosoch.com -> "Venkat",
-          "venkat@ecosoch.com"; set by AddProject.jsx). Logging an order for
+          person logged in: their Google profile name and their email (set
+          by AddProject.jsx). Logging an order for
           someone else is a Yes on onBehalf, which opens two inputs whose
           values become Sales_Lead / Salesperson_Email instead. No puts the
           login's details back.

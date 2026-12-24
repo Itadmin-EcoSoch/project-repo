@@ -191,6 +191,7 @@ function sign(user, expiresIn = process.env.JWT_EXPIRES || '7d') {
       role      : user.role,
       department: user.department,
       picture   : user.picture || null,
+      google_name: user.google_name || '',
       /* the tier is baked into the token so the API never has to re-read the
          Users tab on every request; changing a role signs that person out of
          their elevated access at their next sign-in */
