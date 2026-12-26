@@ -535,6 +535,16 @@ function buildProjectUpdateEmail({ client = {}, project = {}, changes = [],
     : `${changes.length} field${changes.length === 1 ? '' : 's'} updated on ${projName}` +
       `${who ? ` by ${who}` : ''}`;
 
+  /*  Same treatment as the New Order banner: the person's name/email in
+      bold white, inside a no-href <a> so Gmail does not auto-link it into
+      blue text that disappears on the dark band.                        */
+  const whoHtml = who
+    ? `<a style="color:#ffffff;font-weight:bold;text-decoration:none">${esc(who)}</a>` : '';
+  const countHtml = `${changes.length} field${changes.length === 1 ? '' : 's'}`;
+  const headlineHtml = cr
+    ? `Change Request ${esc(cr.label)} on ${esc(projName)}${who ? ` raised by ${whoHtml}` : ''} · ${countHtml} changed`
+    : `${countHtml} updated on ${esc(projName)}${who ? ` by ${whoHtml}` : ''}`;
+
   /*  The client's request, in the salesperson's words — the WHY behind the
       Changes table, and the first thing operations needs to read.         */
   const crDetails = String(cr?.details || '').trim();
@@ -600,7 +610,7 @@ function buildProjectUpdateEmail({ client = {}, project = {}, changes = [],
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="${S.shell}">` +
       `<tr><td style="${S.band}">` +
         `<h1 style="${S.title}">${esc(projName)}</h1>` +
-        `<p style="${S.sub}">${esc(headline)}</p>` +
+        `<p style="${S.sub}">${headlineHtml}</p>` +
       `</td></tr>` +
       `<tr><td style="${S.pad}">` +
         openLink +
