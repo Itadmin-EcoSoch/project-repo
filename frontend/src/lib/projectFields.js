@@ -793,6 +793,15 @@ export const PROJECT_SECTIONS = [
         type: 'text', sheet: 'Wind_Speed', required: true,
         placeholder: 'e.g. 150 km/h, or NA if none committed' },
 
+      /*  Sits to the right of the wind-speed question (both half width).
+          Free text so the answer can carry the angle; the watermark shows
+          the three usual answers. ⁰ is the superscript zero.            */
+      { name: 'tiltDeviation',
+        label: 'Is there any deviation other than 10⁰ tilt angle?',
+        type: 'text', sheet: 'Tilt_Angle_Deviation', required: true,
+        placeholder: 'Yes, 7⁰ panel tilt angle; No, only 10⁰; No, it is not flat roof',
+        tooltip: 'In case of flat roofs, did you commit to the client to any panel tilt angle other than 10⁰ (default for Bangalore)?' },
+
       { name: 'obstacles', label: 'Are there any obstacles to be removed before installation?',
         type: 'yesno', sheet: 'Obstacle_Removal', required: true },
 

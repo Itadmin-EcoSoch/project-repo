@@ -66,6 +66,7 @@ const projects = {
   flow_type         : 'Flow_Type',
   commitment        : 'Client_Committment',
   wind_speed        : 'Wind_Speed',
+  tilt_deviation    : 'Tilt_Angle_Deviation',
   inverter_location : 'Inverter_Location',
   iq_gateway_location: 'IQ_Gateway_Location',
   obstacles         : 'Obstacle_Removal',
