@@ -3,7 +3,7 @@
 -- ===========================================================================
 -- New required question on the Add/Edit Project form, under
 -- "Scope & Commitments", beside the wind-speed question:
---   "Is there any deviation other than 10⁰ tilt angle?"
+--   "Is there any deviation other than 10⁰ tilt angle for the panels?"
 --   -> Tilt_Angle_Deviation, free text
 --      (e.g. "Yes, 7⁰ panel tilt angle" / "No, only 10⁰" / "No, it is not flat roof")
 --

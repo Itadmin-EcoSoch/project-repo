@@ -624,7 +624,7 @@ router.patch('/:id', async (req, res, next) => {
       proposal_model:'Proposal Model', salesperson_email:'Salesperson',
       commitment:'What have you committed to the client as a salesperson?',
       wind_speed:"What's the windspeed in km/h committed to the client for the structure (if any)?",
-      tilt_deviation:'Is there any deviation other than 10⁰ tilt angle?',
+      tilt_deviation:'Is there any deviation other than 10⁰ tilt angle for the panels?',
       inverter_location:"What's the inverter location decided with the client in case of String/SolarEdge/Hybrid?",
       iq_gateway_location:"What's the IQ Gateway location decided with the client in case of Enphase?",
       status:'Current Project Status',

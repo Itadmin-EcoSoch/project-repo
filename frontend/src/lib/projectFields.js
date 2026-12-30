@@ -797,7 +797,7 @@ export const PROJECT_SECTIONS = [
           Free text so the answer can carry the angle; the watermark shows
           the three usual answers. ⁰ is the superscript zero.            */
       { name: 'tiltDeviation',
-        label: 'Is there any deviation other than 10⁰ tilt angle?',
+        label: 'Is there any deviation other than 10⁰ tilt angle for the panels?',
         type: 'text', sheet: 'Tilt_Angle_Deviation', required: true,
         placeholder: 'Yes, 7⁰ panel tilt angle; No, only 10⁰; No, it is not flat roof',
         tooltip: 'In case of flat roofs, did you commit to the client to any panel tilt angle other than 10⁰ (default for Bangalore)?' },
